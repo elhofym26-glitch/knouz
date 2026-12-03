@@ -192,9 +192,11 @@ async function renderStudentState(fb, user) {
   if (!user.emailVerified) {
     show("verifyView"); $("#verifyEmail").textContent = user.email;
     $("#resendBtn").onclick = async () => { try { await fb.A.sendEmailVerification(user); notice(globalNotice, "تم إرسال الرسالة مرة أخرى.", "success"); } catch (e) { notice(globalNotice, errMsg(e)); } };
-    $("#verifiedBtn").onclick = async () => { await user.reload(); if (fb.auth.currentUser.emailVerified) renderStudentState(fb, fb.auth.currentUser); else notice(globalNotice, "لم يتم تأكيد البريد بعد."); };
+    $("#verifiedBtn").onclick = async () => { await user.reload(); try { await fb.auth.currentUser.getIdToken(true); } catch {} if (fb.auth.currentUser.emailVerified) renderStudentState(fb, fb.auth.currentUser); else notice(globalNotice, "لم يتم تأكيد البريد بعد."); };
     return;
   }
+  // تحديث التوكن عشان القواعد تشوف email_verified الجديد
+  try { await user.getIdToken(true); } catch {}
   show("studentView");
   let data = {};
   try { const s = await fb.F.getDoc(fb.F.doc(fb.db, "users", user.uid)); data = s.exists() ? s.data() : {}; }
