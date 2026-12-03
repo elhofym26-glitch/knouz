@@ -181,7 +181,14 @@ function initGuestUI() {
 async function renderStudentState(fb, user) {
   const show = id => ["guestView","verifyView","studentView"].forEach(x => $("#" + x).hidden = x !== id);
   $("#logoutBtn").hidden = !user; menuBtn.hidden = !(user && user.emailVerified);
+  $("#teacherLink").hidden = true;
   if (!user) return show("guestView");
+  // حساب أدمن فعّال: لا نسجّل خروجه، نعرض له رابط دخول المعلم فقط
+  try {
+    const as = await fb.F.getDoc(fb.F.doc(fb.db, "admins", user.uid));
+    if (as.exists() && as.data().active === true) { show("guestView"); menuBtn.hidden = true; $("#auth").hidden = true; $("#teacherLink").hidden = false; return; }
+  } catch {}
+  $("#auth").hidden = false;
   if (!user.emailVerified) {
     show("verifyView"); $("#verifyEmail").textContent = user.email;
     $("#resendBtn").onclick = async () => { try { await fb.A.sendEmailVerification(user); notice(globalNotice, "تم إرسال الرسالة مرة أخرى.", "success"); } catch (e) { notice(globalNotice, errMsg(e)); } };
@@ -262,7 +269,7 @@ async function logActivity(fb, action, target = "") {
 async function renderAdminState(fb, user) {
   const login = $("#adminLogin"), view = $("#adminView");
   $("#logoutBtn").hidden = !user;
-  if (!user) { login.hidden = false; view.hidden = true; menuBtn.hidden = true; return; }
+  if (!user) { login.hidden = false; view.hidden = true; menuBtn.hidden = true; $("#siteLink").hidden = true; return; }
   // الصلاحية الحقيقية تفرضها Firestore Rules. هذه القراءة تحدد ما يظهر فقط.
   let adm = null;
   try { const s = await fb.F.getDoc(fb.F.doc(fb.db, "admins", user.uid)); adm = s.exists() ? s.data() : null; } catch {}
@@ -272,6 +279,7 @@ async function renderAdminState(fb, user) {
   }
   const isOwner = adm.role === "owner";
   login.hidden = true; view.hidden = false; menuBtn.hidden = false;
+  $("#siteLink").hidden = false;
   const hasP = k => isOwner || !!(adm.perms && adm.perms[k]);
   await loadStats(fb, hasP("students"), hasP("content"), hasP("homework"), hasP("exams") || hasP("results"));
   const items = ADMIN_NAV.filter(([id]) => id !== "a-admins" || isOwner);
@@ -423,3 +431,5 @@ function initStudentsPanel(fb, allowed) {
   };
   load();
 }
+
+
