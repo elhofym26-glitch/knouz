@@ -395,3 +395,4 @@ dialog{max-height:90vh;overflow:auto}
 .brand .calli-head{display:none;font-size:1.5rem;white-space:nowrap}
 @media (min-width:600px){.brand .calli-head{display:inline}}
 .footer .calli{font-size:1.4rem;margin:0}
+.teacher-link{font-size:.85rem;color:var(--muted);text-decoration:underline}
