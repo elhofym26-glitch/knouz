@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>لوحة التحكم | كنوز اللغة العربية للأستاذ محمد عبد القادر</title>
+<link rel="icon" href="assets/logo.png" type="image/png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+</head>
+<body data-page="admin">
+<a class="skip" href="#content">تخطي إلى المحتوى</a>
+<header class="topbar">
+  <button class="btn ghost icon" id="menuBtn" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="drawer" hidden>☰</button>
+  <a class="brand" href="admin.html"><img data-brand="logo" src="assets/logo.png" alt="كنوز اللغة العربية للأستاذ محمد عبد القادر" class="logo-wide"><span class="calli calli-head">عاشق اللغة العربية</span><span class="sr-only">لوحة التحكم</span></a>
+  <span class="spacer"></span>
+  <button class="btn ghost icon" id="themeBtn" type="button" aria-label="تبديل الوضع الفاتح والداكن">◐</button>
+  <button class="btn ghost" id="logoutBtn" type="button" hidden>تسجيل الخروج</button>
+</header>
+<div class="ornament" aria-hidden="true"></div>
+<div id="scrim" class="scrim" hidden></div>
+<nav id="drawer" class="drawer" aria-label="أقسام لوحة التحكم" hidden><ul id="navList"></ul></nav>
+<main id="content" tabindex="-1">
+  <div id="globalNotice" class="notice" role="status"></div>
+  <section id="adminLogin" class="card auth" aria-labelledby="alTitle">
+    <h1 id="alTitle">دخول الأدمن</h1>
+    <p class="muted">الحسابات تُنشأ من مالك المنصة فقط. لا يوجد تسجيل عام.</p>
+    <div id="authNotice" class="notice" role="alert" tabindex="-1"></div>
+    <form id="loginForm" novalidate>
+      <div class="field"><label for="l-email">البريد الإلكتروني</label><input id="l-email" type="email" autocomplete="email" required dir="ltr"><div class="err" id="l-email-err"></div></div>
+      <div class="field"><label for="l-pass">كلمة المرور</label><input id="l-pass" type="password" autocomplete="current-password" required dir="ltr"><div class="err" id="l-pass-err"></div></div>
+      <button class="btn" type="submit">دخول</button>
+    </form>
+  </section>
+  <div id="adminView" hidden>
+    <section class="sect" id="a-dashboard" data-title="الإحصائيات" aria-labelledby="dTitle">
+      <h1 id="dTitle">الإحصائيات</h1>
+      <div class="grid" id="statsGrid"></div>
+      <p class="muted">الأرقام تُقرأ من قاعدة البيانات بعد ربطها في المرحلة 2.</p>
+    </section>
+    <section class="sect" id="a-students" data-title="إدارة الطلاب" hidden aria-labelledby="stTitle">
+      <h1 id="stTitle">إدارة الطلاب</h1>
+      <p id="studentsNoPerm" class="empty" hidden>ليس لديك صلاحية إدارة الطلاب.</p>
+      <div id="studentsPanel" hidden>
+        <form id="studentFilters" class="card filters" role="search" novalidate>
+          <div class="field"><label for="f-q">بحث بالاسم أو البريد</label><input id="f-q" type="search"></div>
+          <div class="field"><label for="f-grade">الصف</label>
+            <select id="f-grade"><option value="">كل الصفوف</option><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
+          <div class="field"><label for="f-status">الحالة</label>
+            <select id="f-status"><option value="">الكل</option><option value="active">نشط</option><option value="suspended">موقوف</option></select></div>
+        </form>
+        <div id="studentsNotice" class="notice" role="status"></div>
+        <p id="studentsCount" class="muted" aria-live="polite"></p>
+        <div id="studentsList" class="grid"></div>
+      </div>
+      <dialog id="studentDialog" aria-labelledby="sdTitle">
+        <form id="studentForm" novalidate>
+          <h2 id="sdTitle">بيانات الطالب</h2>
+          <div class="field"><label for="sd-name">الاسم</label><input id="sd-name" required><div class="err" id="sd-name-err"></div></div>
+          <div class="field"><label for="sd-email">البريد الإلكتروني (لا يمكن تعديله)</label><input id="sd-email" dir="ltr" readonly></div>
+          <div class="field"><label for="sd-phone">هاتف الطالب</label><input id="sd-phone" type="tel" dir="ltr" required><div class="err" id="sd-phone-err"></div></div>
+          <div class="field"><label for="sd-parent">هاتف ولي الأمر</label><input id="sd-parent" type="tel" dir="ltr" required><div class="err" id="sd-parent-err"></div></div>
+          <div class="field"><label for="sd-grade">الصف</label>
+            <select id="sd-grade"><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
+          <p class="muted" id="sd-meta"></p>
+          <div id="sdNotice" class="notice" role="status"></div>
+          <div class="row-actions">
+            <button class="btn" type="submit">حفظ</button>
+            <button class="btn ghost" type="button" id="sdToggle"></button>
+            <button class="btn ghost danger" type="button" id="sdDelete">حذف الحساب</button>
+            <button class="btn ghost" type="button" id="sdClose">إغلاق</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+    <section class="sect" id="a-content" data-title="المحاضرات والملفات" hidden aria-labelledby="lcH">
+      <h1 id="lcH">المحاضرات والملفات</h1>
+      <p id="lecNoPerm" class="empty" hidden>ليس لديك صلاحية المحاضرات.</p>
+      <div id="lecPanel" hidden>
+        <form id="lecForm" class="card" novalidate>
+          <h2 id="lecFormTitle">إضافة محاضرة</h2>
+          <div class="field"><label for="lc-title">العنوان</label><input id="lc-title" required><div class="err" id="lc-title-err"></div></div>
+          <div class="field"><label for="lc-desc">الوصف</label><textarea id="lc-desc" rows="2"></textarea></div>
+          <div class="field"><label for="lc-grade">الصف</label><select id="lc-grade"><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
+          <div class="field"><label for="lc-type">نوع المحتوى</label><select id="lc-type"><option value="youtube">فيديو YouTube</option><option value="video">رابط فيديو آخر</option><option value="pdf">ملف PDF / مذكرة (رابط)</option><option value="image">صورة (رابط)</option><option value="note">شرح مكتوب</option></select></div>
+          <div class="field" id="lc-url-wrap"><label for="lc-url">الرابط (https://)</label><input id="lc-url" type="url" dir="ltr"><div class="err" id="lc-url-err"></div></div>
+          <div class="field"><label for="lc-body">شرح مكتوب / ملاحظات</label><textarea id="lc-body" rows="4"></textarea></div>
+          <div class="field"><label for="lc-access">الإتاحة</label><select id="lc-access"><option value="free">مجاني</option><option value="paid">مدفوع</option></select></div>
+          <div class="field" id="lc-price-wrap" hidden><label for="lc-price">السعر (جنيه)</label><input id="lc-price" type="number" min="0" dir="ltr"></div>
+          <label class="check"><input type="checkbox" id="lc-pub"> نشر للطلاب</label>
+          <div class="row-actions"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="lcCancel" hidden>إلغاء التعديل</button></div>
+        </form>
+        <div id="lecAdminNotice" class="notice" role="status"></div>
+        <h2>المحاضرات الحالية</h2>
+        <div id="lecAdminList" class="grid"></div>
+      </div>
+    </section>
+    <section class="sect" id="a-homework" data-title="الواجبات" hidden aria-labelledby="hwAH">
+      <h1 id="hwAH">الواجبات</h1>
+      <p id="hwNoPerm" class="empty" hidden>ليس لديك صلاحية الواجبات.</p>
+      <div id="hwPanel" hidden>
+        <form id="hwAdminForm" class="card" novalidate>
+          <h2 id="hwFormTitle">إضافة واجب</h2>
+          <div class="field"><label for="hw-title">العنوان</label><input id="hw-title" required><div class="err" id="hw-title-err"></div></div>
+          <div class="field"><label for="hw-desc">الوصف</label><textarea id="hw-desc" rows="2"></textarea></div>
+          <div class="field"><label for="hw-grade">الصف</label><select id="hw-grade"><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
+          <div class="field"><label for="hw-url">رابط ملف أو صورة (اختياري)</label><input id="hw-url" type="url" dir="ltr"><div class="err" id="hw-url-err"></div></div>
+          <div class="field"><label for="hw-body">نص الواجب / الأسئلة</label><textarea id="hw-body" rows="4"></textarea></div>
+          <div class="field"><label for="hw-due">آخر موعد للتسليم (اختياري)</label><input id="hw-due" type="datetime-local" dir="ltr"></div>
+          <label class="check"><input type="checkbox" id="hw-pub"> نشر للطلاب</label>
+          <div class="row-actions"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="hwCancel" hidden>إلغاء التعديل</button></div>
+        </form>
+        <div id="hwAdminNotice" class="notice" role="status"></div>
+        <h2>الواجبات الحالية</h2>
+        <div id="hwAdminList" class="grid"></div>
+      </div>
+      <dialog id="subDialog" aria-labelledby="subTitle">
+        <h2 id="subTitle"></h2>
+        <div id="subNotice" class="notice" role="status"></div>
+        <div id="subList"></div>
+        <button class="btn ghost" type="button" id="subClose">إغلاق</button>
+      </dialog>
+    </section>
+    <section class="sect" id="a-exams" data-title="الامتحانات وبنك الأسئلة" hidden aria-labelledby="exAH">
+      <h1 id="exAH">الامتحانات وبنك الأسئلة</h1>
+      <p id="exNoPerm" class="empty" hidden>ليس لديك صلاحية الامتحانات.</p>
+      <div id="exPanel" hidden>
+        <h2>بنك الأسئلة</h2>
+        <form id="bqForm" class="card" novalidate>
+          <h2 id="bqFormTitle">إضافة سؤال</h2>
+          <div class="field"><label for="bq-type">نوع السؤال</label><select id="bq-type"><option value="mcq">اختيار من متعدد</option><option value="tf">صح وخطأ</option><option value="essay">مقالي</option><option value="irab">إعراب</option></select></div>
+          <div class="field"><label for="bq-grade">الصف</label><select id="bq-grade"><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
+          <div class="field"><label for="bq-lesson">الدرس (اختياري)</label><input id="bq-lesson"></div>
+          <div class="field"><label for="bq-text">نص السؤال</label><textarea id="bq-text" rows="3" required></textarea><div class="err" id="bq-text-err"></div></div>
+          <div class="field"><label for="bq-points">الدرجة</label><input id="bq-points" type="number" min="0.5" step="0.5" value="1" dir="ltr"></div>
+          <fieldset class="perms" id="bq-mcq-wrap"><legend>الاختيارات (حدد الإجابة الصحيحة بالدائرة)</legend><div id="bqOpts"></div></fieldset>
+          <div class="field" id="bq-tf-wrap" hidden><label for="bq-tf">الإجابة الصحيحة</label><select id="bq-tf"><option value="true">صح</option><option value="false">خطأ</option></select></div>
+          <div class="field" id="bq-model-wrap" hidden><label for="bq-model">الإجابة النموذجية (للمصحح فقط، لا تظهر للطالب)</label><textarea id="bq-model" rows="3"></textarea></div>
+          <div class="row-actions"><button class="btn" type="submit">حفظ السؤال</button><button class="btn ghost" type="button" id="bqCancel" hidden>إلغاء التعديل</button></div>
+        </form>
+        <div id="bqNotice" class="notice" role="status"></div>
+        <div class="card filters">
+          <div class="field"><label for="bf-grade">عرض أسئلة الصف</label><select id="bf-grade"><option value="">كل الصفوف</option><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
+          <div class="field"><label for="bf-type">النوع</label><select id="bf-type"><option value="">كل الأنواع</option><option value="mcq">اختيار من متعدد</option><option value="tf">صح وخطأ</option><option value="essay">مقالي</option><option value="irab">إعراب</option></select></div>
+        </div>
+        <div id="bqList" class="grid"></div>
+        <h2>الامتحانات</h2>
+        <form id="exForm" class="card" novalidate>
+          <h2 id="exFormTitle">إنشاء امتحان</h2>
+          <div class="field"><label for="ex-title">عنوان الامتحان</label><input id="ex-title" required><div class="err" id="ex-title-err"></div></div>
+          <div class="field"><label for="ex-desc">الوصف</label><textarea id="ex-desc" rows="2"></textarea></div>
+          <div class="field"><label for="ex-grade">الصف</label><select id="ex-grade"><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
+          <div class="field"><label for="ex-start">بداية الامتحان</label><input id="ex-start" type="datetime-local" dir="ltr" required></div>
+          <div class="field"><label for="ex-end">نهاية الامتحان (آخر وقت للدخول)</label><input id="ex-end" type="datetime-local" dir="ltr" required></div>
+          <div class="field"><label for="ex-dur">المدة بالدقائق</label><input id="ex-dur" type="number" min="1" max="600" value="30" dir="ltr"></div>
+          <div class="field"><label for="ex-att">عدد المحاولات (1 إلى 5)</label><input id="ex-att" type="number" min="1" max="5" value="1" dir="ltr"></div>
+          <div class="field"><label for="ex-pass">درجة النجاح (نسبة مئوية)</label><input id="ex-pass" type="number" min="0" max="100" value="50" dir="ltr"></div>
+          <label class="check"><input type="checkbox" id="ex-shuffle"> ترتيب الأسئلة عشوائيًا لكل طالب</label>
+          <div class="field"><label for="ex-status">الحالة</label><select id="ex-status"><option value="draft">مخفي (مسودة)</option><option value="published">منشور</option><option value="closed">مغلق</option></select></div>
+          <p id="exLock" class="notice" hidden>تم بدء محاولات على هذا الامتحان، لذلك لا يمكن تغيير أسئلته. يمكنك تعديل باقي البيانات.</p>
+          <div id="exQWrap">
+            <div class="field"><label for="ex-src">مصدر الأسئلة</label><select id="ex-src"><option value="manual">اختيار يدوي من البنك</option><option value="random">عشوائي من البنك</option></select></div>
+            <div id="ex-manual-wrap"><div id="exPick" class="picklist"></div></div>
+            <div id="ex-random-wrap" hidden>
+              <div class="field"><label for="ex-rcount">عدد الأسئلة</label><input id="ex-rcount" type="number" min="1" value="10" dir="ltr"></div>
+              <div class="field"><label for="ex-rlesson">الدرس (اختياري، لازم يطابق اسم الدرس في البنك)</label><input id="ex-rlesson"></div>
+            </div>
+          </div>
+          <div class="row-actions"><button class="btn" type="submit">حفظ الامتحان</button><button class="btn ghost" type="button" id="exCancel" hidden>إلغاء التعديل</button></div>
+        </form>
+        <div id="exAdminNotice" class="notice" role="status"></div>
+        <div id="exAdminList" class="grid"></div>
+      </div>
+    </section>
+    <section class="sect" id="a-library" data-title="المكتبة الأدبية" hidden aria-labelledby="lbAH">
+      <h1 id="lbAH">المكتبة الأدبية</h1>
+      <p id="libNoPerm" class="empty" hidden>ليس لديك صلاحية هذا القسم.</p>
+      <div id="libPanel" hidden>
+        <form id="lbForm" class="card" novalidate>
+          <h2>إضافة محتوى</h2>
+          <div class="field"><label for="lb-title">العنوان</label><input id="lb-title" required></div><div class="field"><label for="lb-cat">اسم القسم (تكتبه أنت، مثل: روايات أو قصص المنهج)</label><input id="lb-cat" maxlength="60" required></div><div class="field"><label for="lb-body">النص / النبذة</label><textarea id="lb-body" rows="3"></textarea></div><div class="field"><label for="lb-url">رابط (اختياري، https)</label><input id="lb-url" type="url" dir="ltr"></div><label class="check"><input type="checkbox" id="lb-pub" checked> نشر للطلاب</label>
+          <div class="row-actions"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="lbCancel" hidden>إلغاء التعديل</button></div>
+        </form>
+        <div id="lbNote" class="notice" role="status"></div>
+        <div id="lbAdminList" class="grid"></div>
+      </div>
+    </section>
+    <section class="sect" id="a-notifs" data-title="الإشعارات" hidden aria-labelledby="ntAH">
+      <h1 id="ntAH">الإشعارات</h1>
+      <p id="ntNoPerm" class="empty" hidden>ليس لديك صلاحية هذا القسم.</p>
+      <div id="ntPanel" hidden>
+        <form id="ntForm" class="card" novalidate>
+          <h2>إرسال إشعار</h2>
+          <div class="field"><label for="nt-title">العنوان</label><input id="nt-title" required></div><div class="field"><label for="nt-body">النص</label><textarea id="nt-body" rows="3"></textarea></div><div class="field"><label for="nt-target">المستلمون</label><select id="nt-target"><option value="all">كل الطلاب</option></select></div>
+          <div class="row-actions"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="ntCancel" hidden>إلغاء التعديل</button></div>
+        </form>
+        <div id="ntNote" class="notice" role="status"></div>
+        <div id="ntAdminList" class="grid"></div>
+      </div>
+    </section>
+    <section class="sect" id="a-rewards" data-title="الإنجازات والشهادات والترتيب" hidden aria-labelledby="rwAH">
+      <h1 id="rwAH">الإنجازات والشهادات والترتيب</h1>
+      <p id="rwNoPerm" class="empty" hidden>ليس لديك صلاحية هذا القسم.</p>
+      <div id="rwPanel" hidden>
+        <form id="acForm" class="card" novalidate>
+          <h2>إضافة إنجاز</h2>
+          <div class="field"><label for="ac-title">اسم الإنجاز</label><input id="ac-title" required></div><div class="field"><label for="ac-desc">الوصف</label><input id="ac-desc" ></div><div class="field"><label for="ac-type">الشرط</label><select id="ac-type"></select></div><div class="field"><label for="ac-th">الحد المطلوب</label><input id="ac-th" type="number" min="1" value="1" dir="ltr"></div><div class="field"><label for="ac-pts">النقاط</label><input id="ac-pts" type="number" min="0" value="10" dir="ltr"></div><label class="check"><input type="checkbox" id="ac-on" checked> فعال</label>
+          <div class="row-actions"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="acCancel" hidden>إلغاء التعديل</button></div>
+        </form>
+        <div id="acNote" class="notice" role="status"></div>
+        <div id="acList" class="grid"></div>
+        <h2>شروط الشهادات</h2>
+        <form id="crForm" class="card" novalidate>
+          <h2>إضافة شهادة</h2>
+          <div class="field"><label for="cr-title">اسم الشهادة</label><input id="cr-title" required></div><div class="field"><label for="cr-passed">عدد الامتحانات الناجحة المطلوب</label><input id="cr-passed" type="number" min="0" value="1" dir="ltr"></div><div class="field"><label for="cr-avg">أقل متوسط (%)</label><input id="cr-avg" type="number" min="0" max="100" value="50" dir="ltr"></div><div class="field"><label for="cr-text">نص إضافي على الشهادة (اختياري)</label><textarea id="cr-text" rows="2"></textarea></div>
+          <div class="row-actions"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="crCancel" hidden>إلغاء التعديل</button></div>
+        </form>
+        <div id="crNote" class="notice" role="status"></div>
+        <div id="crList" class="grid"></div>
+        <h2>قواعد الترتيب</h2>
+        <form id="rkForm" class="card" novalidate>
+          <div class="field"><label for="rk-metric">الترتيب حسب</label><select id="rk-metric"><option value="avg">متوسط النسبة المئوية</option><option value="total">مجموع الدرجات</option></select></div><div class="field"><label for="rk-min">أقل عدد امتحانات للدخول في الترتيب</label><input id="rk-min" type="number" min="1" value="1" dir="ltr"></div>
+          <label class="check"><input type="checkbox" id="rk-missing"> احتساب الامتحانات غير المؤداة بصفر في المتوسط</label>
+          <label class="check"><input type="checkbox" id="rk-names"> إظهار أسماء الطلاب في الترتيب (وإلا يظهر "طالب")</label>
+          <button class="btn" type="submit">حفظ القواعد</button>
+        </form>
+        <div id="rkNote" class="notice" role="status"></div>
+      </div>
+    </section>
+    <section class="sect" id="a-results" data-title="النتائج" hidden aria-labelledby="rsAH">
+      <h1 id="rsAH">النتائج والتصحيح</h1>
+      <p id="resNoPerm" class="empty" hidden>ليس لديك صلاحية النتائج.</p>
+      <div id="resPanel" hidden>
+        <div class="card filters">
+          <div class="field"><label for="rs-exam">الامتحان</label><select id="rs-exam"><option value="">اختر امتحانًا</option></select></div>
+          <button class="btn ghost" type="button" id="rsRecalc">إعادة حساب التصحيح التلقائي</button>
+        </div>
+        <p class="muted">التصحيح التلقائي (اختيار من متعدد وصح وخطأ) يتم عند فتح نتائج الامتحان من هنا. المقالي والإعراب تصححهم يدويًا.</p>
+        <div id="rsAdminNotice" class="notice" role="status"></div>
+        <p id="rsSummary" class="muted" aria-live="polite"></p>
+        <div id="rsTable" class="grid"></div>
+      </div>
+      <dialog id="rvDialog" aria-labelledby="rvTitle">
+        <h2 id="rvTitle"></h2>
+        <div id="rvNotice" class="notice" role="status"></div>
+        <div id="rvBody"></div>
+        <div class="row-actions"><button class="btn" type="button" id="rvSave">حفظ التصحيح</button><button class="btn ghost" type="button" id="rvClose">إغلاق</button></div>
+      </dialog>
+    </section>
+    <section class="sect" id="a-messages" data-title="الرسائل وبيانات التواصل" hidden aria-labelledby="msAH">
+      <h1 id="msAH">الرسائل وبيانات التواصل</h1>
+      <p id="msNoPerm" class="empty" hidden>ليس لديك صلاحية هذا القسم.</p>
+      <div id="msPanel" hidden>
+        <form id="csForm" class="card" novalidate>
+          <h2>بيانات التواصل التي تظهر للطلاب</h2>
+          <div class="field"><label for="cs-phones">أرقام الهاتف</label><input id="cs-phones" dir="ltr"></div><div class="field"><label for="cs-wa">رقم واتساب</label><input id="cs-wa" dir="ltr"></div><div class="field"><label for="cs-email">البريد</label><input id="cs-email" type="email" dir="ltr"></div><div class="field"><label for="cs-hours">مواعيد الرد</label><input id="cs-hours" ></div>
+          <button class="btn" type="submit">حفظ</button>
+        </form>
+        <div id="csNote" class="notice" role="status"></div>
+        <h2>رسائل الطلاب</h2>
+        <div id="msgNote" class="notice" role="status"></div>
+        <div id="msgList" class="grid"></div>
+      </div>
+    </section>
+    <section class="sect" id="a-admins" data-title="إدارة الأدمن" hidden aria-labelledby="adTitle">
+      <h1 id="adTitle">إدارة الأدمن</h1>
+      <p id="adminsNotOwner" class="empty" hidden>هذا القسم لمالك المنصة فقط.</p>
+      <div id="adminsOwner" hidden>
+        <form id="addAdminForm" class="card" novalidate>
+          <h2>إضافة أدمن جديد</h2>
+          <div class="field"><label for="aa-name">الاسم</label><input id="aa-name" required><div class="err" id="aa-name-err"></div></div>
+          <div class="field"><label for="aa-email">البريد الإلكتروني</label><input id="aa-email" type="email" dir="ltr" required><div class="err" id="aa-email-err"></div></div>
+          <div class="field"><label for="aa-pass">كلمة مرور مؤقتة (8 أحرف على الأقل)</label><input id="aa-pass" type="password" dir="ltr" autocomplete="new-password" required><div class="err" id="aa-pass-err"></div></div>
+          <fieldset class="perms"><legend>الصلاحيات</legend><div id="permBoxes"></div></fieldset>
+          <button class="btn" type="submit">إضافة الأدمن</button>
+        </form>
+        <div id="adminsNotice" class="notice" role="status"></div>
+        <h2>الأدمن الحاليون</h2>
+        <div id="adminsList" class="grid"></div>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+/* تشخيص: لو script.js ما اشتغلش تظهر رسالة توضح السبب */
+window.addEventListener("error", function (e) {
+  var n = document.getElementById("globalNotice"); if (!n) return;
+  n.className = "notice error"; n.textContent = "خطأ في الكود: " + (e.message || "غير معروف") + (e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : "");
+});
+setTimeout(function () {
+  if (window.__lmsReady) return;
+  var n = document.getElementById("globalNotice"); if (!n || n.textContent) return;
+  n.className = "notice error";
+  n.textContent = location.protocol === "file:" ? "افتح الموقع بـ Live Server (زر Go Live). فتح الملف مباشرة لا يعمل." : "ملف script.js لم يعمل. تأكد أن اسمه script.js بالظبط (من غير .txt) وأنه في نفس فولدر index.html، وافتح F12 > Console.";
+}, 2500);
+</script>
+<script type="module" src="script.js"></script>
+</body>
+</html>

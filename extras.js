@@ -1,0 +1,247 @@
+// المرحلة 6: المكتبة الأدبية، الإشعارات، الإنجازات والشهادات والترتيب، التواصل مع الإدارة.
+// الإنجازات والشهادات تُحسب من نتائج الطالب الحقيقية (يرسلها exams.js). الترتيب من مجموعة leaderboard التي يكتبها الأدمن عند التصحيح.
+
+const ACH_TYPES = { done: "عدد الامتحانات المكتملة", passed: "عدد الامتحانات الناجحة", avg: "متوسط النسبة المئوية (%)", perfect: "عدد الامتحانات بدرجة كاملة" };
+const MSG_TYPES = { inquiry: "استفسار", complaint: "شكوى", help: "طلب مساعدة" };
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; };
+const fmt = ts => ts && ts.toDate ? ts.toDate().toLocaleString("ar-EG") : "";
+const safeUrl = u => { try { const x = new URL(u); return x.protocol === "https:" ? x.href : ""; } catch { return ""; } };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const btn = (t, danger) => el("button", { type: "button", className: "btn ghost" + (danger ? " danger" : "") }, t);
+const earned = (a, s) => !!s && ({ done: s.done, passed: s.passed, avg: s.avgPct == null ? -1 : s.avgPct, perfect: s.perfect })[a.type] >= a.threshold && s.done >= 1;
+
+/* ================= الطالب ================= */
+export function initStudentExtras(fb, user, data, h) {
+  const { F, db } = fb, { $, notice, errMsg, GRADES } = h;
+  const grade = data.grade;
+  const sorted = arr => arr.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+  // --- المكتبة الأدبية ---
+  (async () => {
+    const box = $("#lbList"), sel = $("#lbCat");
+    let items = [];
+    const draw = () => {
+      box.innerHTML = ""; const rows = items.filter(i => !sel.value || i.category === sel.value);
+      if (!rows.length) return box.append(el("p", { className: "empty" }, "لا يوجد محتوى في هذا القسم حتى الآن."));
+      rows.forEach(i => {
+        const b = el("button", { type: "button", className: "btn" }, "قراءة"); b.onclick = () => open(i);
+        box.append(el("article", { className: "card" }, el("h3", {}, i.title), el("span", { className: "badge" }, i.category), el("p", { className: "muted" }, (i.body || "").slice(0, 120)), b));
+      });
+    };
+    const open = i => {
+      $("#lbTitleD").textContent = i.title; $("#lbBodyD").textContent = i.body || "";
+      const l = $("#lbLink"); const u = safeUrl(i.url || ""); l.hidden = !u; if (u) l.href = u;
+      $("#lbDialog").showModal();
+    };
+    $("#lbClose").onclick = () => $("#lbDialog").close(); sel.onchange = draw;
+    try {
+      const s = await F.getDocs(F.query(F.collection(db, "library"), F.where("published", "==", true)));
+      items = sorted(s.docs.map(d => ({ id: d.id, ...d.data() }))); [...new Set(items.map(i => i.category).filter(Boolean))].forEach(c => sel.append(el("option", { value: c }, c))); draw();
+    } catch (e) { box.innerHTML = ""; box.append(el("p", { className: "notice error" }, errMsg(e))); }
+  })();
+
+  // --- الإشعارات ---
+  (async () => {
+    const box = $("#ntList"), home = $("#homeNotifs");
+    try {
+      const [a, b] = await Promise.all([
+        F.getDocs(F.query(F.collection(db, "notifications"), F.where("target", "==", "all"))),
+        F.getDocs(F.query(F.collection(db, "notifications"), F.where("target", "==", grade)))]);
+      const items = sorted([...a.docs, ...b.docs].map(d => ({ id: d.id, ...d.data() })));
+      box.innerHTML = "";
+      if (!items.length) { box.append(el("p", { className: "empty" }, "لا توجد إشعارات حاليًا.")); return; }
+      items.forEach(n => box.append(el("article", { className: "card" }, el("h3", {}, n.title), el("p", { style: "white-space:pre-wrap" }, n.body || ""), el("p", { className: "muted" }, fmt(n.createdAt) + (n.target === "all" ? "" : " | لصفك")))));
+      home.className = ""; home.innerHTML = "";
+      items.slice(0, 3).forEach(n => home.append(el("article", { className: "card" }, el("h3", {}, n.title), el("p", {}, (n.body || "").slice(0, 100)))));
+    } catch (e) { box.innerHTML = ""; box.append(el("p", { className: "notice error" }, errMsg(e))); }
+  })();
+
+  // --- الإنجازات والشهادات والترتيب ---
+  let achs = [], rules = [], ranking = { metric: "avg", minExams: 1, countMissing: false, showNames: false }, board = [];
+  const ready = (async () => {
+    try {
+      const [a, c, r, b] = await Promise.all([
+        F.getDocs(F.collection(db, "achievements")), F.getDocs(F.collection(db, "certRules")), F.getDoc(F.doc(db, "settings", "ranking")),
+        F.getDocs(F.query(F.collection(db, "leaderboard"), F.where("grade", "==", grade)))]);
+      achs = a.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.active !== false);
+      rules = c.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (r.exists()) ranking = { ...ranking, ...r.data() };
+      board = b.docs.map(d => d.data());
+    } catch (e) { console.error(e); }
+  })();
+  async function renderRewards(s) {
+    await ready;
+    const got = achs.filter(a => earned(a, s)), pts = got.reduce((t, a) => t + (a.points || 0), 0);
+    $("#stAch").textContent = String(got.length);
+    for (const id of ["achList", "achList2"]) {
+      const box = $("#" + id); if (!box) continue; box.innerHTML = "";
+      if (!achs.length) box.append(el("p", { className: "empty" }, "لم يضف المعلم إنجازات بعد."));
+      achs.forEach(a => { const ok = earned(a, s); box.append(el("article", { className: "card" + (ok ? "" : " locked") }, el("h3", {}, (ok ? "✔ " : "🔒 ") + a.title), el("p", { className: "muted" }, a.description || ""), el("span", { className: "badge" }, `${ACH_TYPES[a.type]}: ${a.threshold}`), " ", el("span", { className: "badge" }, `${a.points || 0} نقطة`))); });
+    }
+    $("#ptsBox").textContent = `نقاطك: ${pts}`;
+    // الشهادات
+    const cl = $("#certList"); cl.innerHTML = "";
+    if (!rules.length) cl.append(el("p", { className: "empty" }, "لم يحدد المعلم شروط الشهادات بعد."));
+    rules.forEach(r => {
+      const ok = s && s.passed >= (r.minPassed || 0) && (s.avgPct ?? -1) >= (r.minAvg || 0) && s.done >= 1;
+      const card = el("article", { className: "card" + (ok ? "" : " locked") }, el("h3", {}, r.title), el("p", { className: "muted" }, `الشرط: النجاح في ${r.minPassed || 0} امتحان على الأقل ومتوسط ${r.minAvg || 0}% أو أكثر.`));
+      if (ok) { const b = el("button", { type: "button", className: "btn" }, "عرض وطباعة الشهادة"); b.onclick = () => cert(r); card.append(b); }
+      else card.append(el("p", { className: "muted" }, "لم تستوفِ الشرط بعد."));
+      cl.append(card);
+    });
+    renderRank(s);
+  }
+  function cert(r) {
+    const w = window.open("", "_blank"); if (!w) return notice($("#ctNote"), "اسمح بالنوافذ المنبثقة لطباعة الشهادة.");
+    const date = new Date().toLocaleDateString("ar-EG");
+    w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>شهادة</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&display=swap"><style>.k{font-family:\"Aref Ruqaa\",serif;font-size:34px;color:#1b3a6b;margin:6px 0}body{font-family:Cairo,Tahoma,sans-serif;text-align:center;padding:40px}.p{border:8px double #1b3a6b;padding:60px 30px;max-width:800px;margin:auto}h1{color:#1b3a6b;font-size:42px}h2{font-size:34px;margin:30px 0}p{font-size:20px}</style></head><body><div class="p"><img src="${esc((document.querySelector("[data-brand=logo]") || {}).src || "")}" alt="" style="height:90px"><div class="k">عاشق اللغة العربية</div><h1>شهادة تقدير</h1><p>تشهد كنوز اللغة العربية للأستاذ محمد عبد القادر بأن الطالب</p><h2>${esc(data.fullName || "")}</h2><p>${esc(GRADES[grade] || "")}</p><p>قد حصل على: ${esc(r.title)}</p>${r.text ? `<p>${esc(r.text)}</p>` : ""}<p>التاريخ: ${esc(date)}</p></div><script>window.onload=function(){window.print()}<\/script></body></html>`);
+    w.document.close();
+  }
+  function renderRank(s) {
+    const box = $("#rankBox"), rk = $("#stRank"); box.innerHTML = ""; box.append(el("h2", {}, "الترتيب"));
+    const total = (s ? s.exams.length : 0), by = {};
+    board.forEach(r => { (by[r.uid] = by[r.uid] || []).push(r); });
+    const rows = Object.entries(by).map(([uid, l]) => {
+      const sum = l.reduce((t, x) => t + x.score, 0), pct = l.reduce((t, x) => t + x.percent, 0);
+      const den = ranking.countMissing ? Math.max(total, l.length) : l.length;
+      return { uid, n: l.length, name: l[0].name, val: ranking.metric === "total" ? sum : pct / den };
+    }).filter(r => r.n >= (ranking.minExams || 1)).sort((a, b) => b.val - a.val);
+    const me = rows.findIndex(r => r.uid === user.uid);
+    rk.textContent = me >= 0 ? `${me + 1} / ${rows.length}` : "—";
+    if (!rows.length) { box.append(el("p", { className: "empty" }, "لا يوجد ترتيب بعد. يظهر بعد تصحيح الامتحانات.")); return; }
+    box.append(el("p", { className: "muted" }, `الترتيب حسب ${ranking.metric === "total" ? "مجموع الدرجات" : "متوسط النسبة المئوية"}${ranking.minExams > 1 ? ` (لمن أدى ${ranking.minExams} امتحانات على الأقل)` : ""}.`));
+    box.append(el("p", {}, me >= 0 ? `ترتيبك: ${me + 1} من ${rows.length}` : "لم تدخل الترتيب بعد (لم تستوفِ الحد الأدنى من الامتحانات)."));
+    const ol = el("ol");
+    rows.slice(0, 10).forEach(r => ol.append(el("li", {}, `${r.uid === user.uid ? "أنت" : (ranking.showNames && r.name) || "طالب"} - ${ranking.metric === "total" ? r.val : Math.round(r.val) + "%"}`)));
+    box.append(ol);
+    // الترتيب في كل امتحان
+    const per = el("div"); (s ? s.exams : []).forEach(ex => {
+      const l = board.filter(x => x.examId === ex.id).sort((a, b) => b.percent - a.percent), i = l.findIndex(x => x.uid === user.uid);
+      if (i >= 0) per.append(el("p", {}, `${ex.title}: ترتيبك ${i + 1} من ${l.length}`));
+    });
+    if (per.children.length) box.append(el("h3", {}, "ترتيبك في كل امتحان"), per);
+  }
+  window.addEventListener("lms-stats", e => renderRewards(e.detail));
+  if (window.__lmsStats) renderRewards(window.__lmsStats); else renderRewards(null);
+
+  // --- التواصل مع الإدارة ---
+  (async () => {
+    const info = $("#ctInfo");
+    try {
+      const s = await F.getDoc(F.doc(db, "settings", "contact")); info.innerHTML = "";
+      if (!s.exists()) info.append(el("p", { className: "muted" }, "لم تتم إضافة أرقام التواصل بعد. يمكنك إرسال رسالة من النموذج."));
+      else { const d = s.data(); [["الهاتف", d.phones], ["واتساب", d.whatsapp], ["البريد", d.email], ["مواعيد الرد", d.hours]].forEach(([k, v]) => { if (v) info.append(el("p", {}, `${k}: ${v}`)); }); }
+    } catch (e) { info.textContent = errMsg(e); }
+    await loadMsgs();
+  })();
+  async function loadMsgs() {
+    const box = $("#ctList"); box.innerHTML = "";
+    try {
+      const s = await F.getDocs(F.query(F.collection(db, "messages"), F.where("uid", "==", user.uid)));
+      const items = sorted(s.docs.map(d => ({ id: d.id, ...d.data() })));
+      if (!items.length) return box.append(el("p", { className: "empty" }, "لا توجد رسائل سابقة."));
+      items.forEach(m => box.append(el("article", { className: "card" }, el("h3", {}, m.subject), el("span", { className: "badge" }, MSG_TYPES[m.type]), " ", el("span", { className: "badge" }, m.reply ? "تم الرد" : "في الانتظار"), el("p", { style: "white-space:pre-wrap" }, m.body), m.reply ? el("p", { className: "notice success" }, "رد الإدارة: " + m.reply) : "")));
+    } catch (e) { box.append(el("p", { className: "notice error" }, errMsg(e))); }
+  }
+  $("#ctForm").onsubmit = async e => {
+    e.preventDefault(); const note = $("#ctNote"); notice(note, "");
+    const subj = $("#ct-subject").value.trim(), body = $("#ct-body").value.trim();
+    if (!subj || !body) return notice(note, "اكتب العنوان والرسالة.");
+    try {
+      await F.addDoc(F.collection(db, "messages"), { uid: user.uid, studentName: data.fullName || "", grade, type: $("#ct-type").value, subject: subj, body, status: "open", createdAt: F.serverTimestamp() });
+      $("#ctForm").reset(); notice(note, "تم إرسال رسالتك. سيرد عليك المعلم هنا.", "success"); loadMsgs();
+    } catch (err) { notice(note, errMsg(err)); }
+  };
+}
+
+/* ================= الأدمن ================= */
+export function initAdminExtras(fb, perms, h) {
+  const { F, db } = fb, { $, notice, errMsg, logActivity, GRADES } = h;
+  const gate = (ok, panel, noPerm, fn) => { if (ok) { $(panel).hidden = false; fn(); } else $(noPerm).hidden = false; };
+
+  function crud(c) {
+    let editing = null, items = [];
+    const reset = () => { editing = null; c.form.reset(); c.cancel.hidden = true; if (c.onReset) c.onReset(); };
+    c.cancel.onclick = reset;
+    async function load() {
+      const s = await F.getDocs(F.collection(db, c.coll));
+      items = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      c.list.innerHTML = ""; if (!items.length) c.list.append(el("p", { className: "empty" }, "لا يوجد شيء بعد."));
+      items.forEach(it => {
+        const edit = btn("تعديل"), del = btn("حذف", true);
+        edit.onclick = () => { editing = it.id; c.cancel.hidden = false; c.fill(it); c.form.querySelector("input,textarea").focus(); };
+        del.onclick = async () => { if (!confirm("حذف نهائي؟")) return; try { await F.deleteDoc(F.doc(db, c.coll, it.id)); await logActivity(fb, "حذف " + c.label, it.title || ""); load(); } catch (e) { notice(c.note, errMsg(e)); } };
+        c.list.append(el("article", { className: "card" }, ...c.card(it), el("div", { className: "row-actions" }, edit, del)));
+      });
+    }
+    c.form.onsubmit = async e => {
+      e.preventDefault(); notice(c.note, ""); const d = c.getData(); if (typeof d === "string") return notice(c.note, d);
+      try {
+        const old = items.find(x => x.id === editing); d.createdAt = old ? old.createdAt : F.serverTimestamp();
+        if (editing) await F.setDoc(F.doc(db, c.coll, editing), d); else await F.addDoc(F.collection(db, c.coll), d);
+        await logActivity(fb, (editing ? "تعديل " : "إضافة ") + c.label, d.title || ""); reset(); await load(); notice(c.note, "تم الحفظ.", "success");
+      } catch (err) { notice(c.note, errMsg(err)); }
+    };
+    load().catch(e => notice(c.note, errMsg(e)));
+  }
+
+  // المكتبة
+  gate(perms.library, "#libPanel", "#libNoPerm", () => {
+    crud({ coll: "library", label: "محتوى المكتبة", form: $("#lbForm"), cancel: $("#lbCancel"), note: $("#lbNote"), list: $("#lbAdminList"),
+      getData() { const t = $("#lb-title").value.trim(), b = $("#lb-body").value.trim(), u = $("#lb-url").value.trim(), cat = $("#lb-cat").value.trim(); if (!t) return "اكتب العنوان."; if (!cat) return "اكتب اسم القسم."; if (!b && !u) return "اكتب المحتوى أو ضع رابطًا."; if (u && !safeUrl(u)) return "الرابط لازم يبدأ بـ https://"; return { title: t, category: cat, body: b, url: u, published: $("#lb-pub").checked }; },
+      fill(i) { $("#lb-title").value = i.title; $("#lb-cat").value = i.category; $("#lb-body").value = i.body || ""; $("#lb-url").value = i.url || ""; $("#lb-pub").checked = !!i.published; },
+      card: i => [el("h3", {}, i.title), el("span", { className: "badge" }, i.category), " ", el("span", { className: "badge" }, i.published ? "منشور" : "مخفي")] });
+  });
+  // الإشعارات
+  gate(perms.notifs, "#ntPanel", "#ntNoPerm", () => {
+    $("#nt-target").append(...Object.entries(GRADES).map(([k, v]) => el("option", { value: k }, "صف: " + v)));
+    crud({ coll: "notifications", label: "إشعار", form: $("#ntForm"), cancel: $("#ntCancel"), note: $("#ntNote"), list: $("#ntAdminList"),
+      getData() { const t = $("#nt-title").value.trim(); if (!t) return "اكتب عنوان الإشعار."; return { title: t, body: $("#nt-body").value.trim(), target: $("#nt-target").value, createdBy: fb.auth.currentUser.uid }; },
+      fill(i) { $("#nt-title").value = i.title; $("#nt-body").value = i.body || ""; $("#nt-target").value = i.target; },
+      card: i => [el("h3", {}, i.title), el("p", {}, i.body || ""), el("span", { className: "badge" }, i.target === "all" ? "لكل الطلاب" : "صف: " + (GRADES[i.target] || ""))] });
+  });
+  // الإنجازات والشهادات والترتيب
+  gate(perms.results, "#rwPanel", "#rwNoPerm", () => {
+    $("#ac-type").append(...Object.entries(ACH_TYPES).map(([k, v]) => el("option", { value: k }, v)));
+    const num = (id, min = 0) => { const v = Number($("#" + id).value); return v >= min ? v : null; };
+    crud({ coll: "achievements", label: "إنجاز", form: $("#acForm"), cancel: $("#acCancel"), note: $("#acNote"), list: $("#acList"),
+      getData() { const t = $("#ac-title").value.trim(), th = num("ac-th", 1), p = num("ac-pts"); if (!t) return "اكتب اسم الإنجاز."; if (th === null) return "اكتب الحد المطلوب (رقم 1 أو أكثر)."; if (p === null) return "اكتب عدد النقاط."; return { title: t, description: $("#ac-desc").value.trim(), type: $("#ac-type").value, threshold: th, points: p, active: $("#ac-on").checked }; },
+      fill(i) { $("#ac-title").value = i.title; $("#ac-desc").value = i.description || ""; $("#ac-type").value = i.type; $("#ac-th").value = i.threshold; $("#ac-pts").value = i.points; $("#ac-on").checked = i.active !== false; },
+      card: i => [el("h3", {}, i.title), el("p", { className: "muted" }, i.description || ""), el("span", { className: "badge" }, `${ACH_TYPES[i.type]}: ${i.threshold}`), " ", el("span", { className: "badge" }, i.points + " نقطة"), " ", el("span", { className: "badge" }, i.active === false ? "متوقف" : "فعال")] });
+    crud({ coll: "certRules", label: "شرط شهادة", form: $("#crForm"), cancel: $("#crCancel"), note: $("#crNote"), list: $("#crList"),
+      getData() { const t = $("#cr-title").value.trim(), p = num("cr-passed"), a = Number($("#cr-avg").value); if (!t) return "اكتب اسم الشهادة."; if (p === null) return "اكتب عدد الامتحانات الناجحة المطلوب."; if (!(a >= 0 && a <= 100)) return "المتوسط من 0 إلى 100."; return { title: t, minPassed: p, minAvg: a, text: $("#cr-text").value.trim() }; },
+      fill(i) { $("#cr-title").value = i.title; $("#cr-passed").value = i.minPassed; $("#cr-avg").value = i.minAvg; $("#cr-text").value = i.text || ""; },
+      card: i => [el("h3", {}, i.title), el("p", { className: "muted" }, `نجاح في ${i.minPassed} امتحان على الأقل ومتوسط ${i.minAvg}% أو أكثر.`)] });
+    // قواعد الترتيب
+    (async () => {
+      try { const s = await F.getDoc(F.doc(db, "settings", "ranking")); if (s.exists()) { const d = s.data(); $("#rk-metric").value = d.metric; $("#rk-min").value = d.minExams; $("#rk-missing").checked = !!d.countMissing; $("#rk-names").checked = !!d.showNames; } } catch (e) { notice($("#rkNote"), errMsg(e)); }
+    })();
+    $("#rkForm").onsubmit = async e => {
+      e.preventDefault(); const min = parseInt($("#rk-min").value, 10); if (!(min >= 1)) return notice($("#rkNote"), "الحد الأدنى للامتحانات رقم 1 أو أكثر.");
+      try { await F.setDoc(F.doc(db, "settings", "ranking"), { metric: $("#rk-metric").value, minExams: min, countMissing: $("#rk-missing").checked, showNames: $("#rk-names").checked }); await logActivity(fb, "تعديل قواعد الترتيب"); notice($("#rkNote"), "تم الحفظ. أعد فتح نتائج كل امتحان لتحديث الترتيب.", "success"); } catch (err) { notice($("#rkNote"), errMsg(err)); }
+    };
+  });
+  // الرسائل وأرقام التواصل
+  gate(perms.students, "#msPanel", "#msNoPerm", () => {
+    (async () => {
+      try { const s = await F.getDoc(F.doc(db, "settings", "contact")); if (s.exists()) { const d = s.data(); $("#cs-phones").value = d.phones || ""; $("#cs-wa").value = d.whatsapp || ""; $("#cs-email").value = d.email || ""; $("#cs-hours").value = d.hours || ""; } } catch (e) { notice($("#csNote"), errMsg(e)); }
+    })();
+    $("#csForm").onsubmit = async e => {
+      e.preventDefault();
+      try { await F.setDoc(F.doc(db, "settings", "contact"), { phones: $("#cs-phones").value.trim(), whatsapp: $("#cs-wa").value.trim(), email: $("#cs-email").value.trim(), hours: $("#cs-hours").value.trim() }); await logActivity(fb, "تعديل بيانات التواصل"); notice($("#csNote"), "تم الحفظ.", "success"); } catch (err) { notice($("#csNote"), errMsg(err)); }
+    };
+    const list = $("#msgList"), note = $("#msgNote");
+    async function load() {
+      const s = await F.getDocs(F.collection(db, "messages")); list.innerHTML = "";
+      const items = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      if (!items.length) list.append(el("p", { className: "empty" }, "لا توجد رسائل."));
+      items.forEach(m => {
+        const reply = el("textarea", { rows: 2, value: m.reply || "", "aria-label": "الرد على " + m.subject }), go = el("button", { type: "button", className: "btn" }, "إرسال الرد"), del = btn("حذف", true);
+        go.onclick = async () => { const r = reply.value.trim(); if (!r) return notice(note, "اكتب الرد."); try { await F.updateDoc(F.doc(db, "messages", m.id), { reply: r, status: "answered", repliedAt: F.serverTimestamp() }); await logActivity(fb, "رد على رسالة", m.subject); load(); } catch (e) { notice(note, errMsg(e)); } };
+        del.onclick = async () => { if (!confirm("حذف الرسالة؟")) return; try { await F.deleteDoc(F.doc(db, "messages", m.id)); load(); } catch (e) { notice(note, errMsg(e)); } };
+        list.append(el("article", { className: "card" }, el("h3", {}, m.subject), el("span", { className: "badge" }, MSG_TYPES[m.type]), " ", el("span", { className: "badge" }, GRADES[m.grade] || ""), " ", el("span", { className: "badge" }, m.reply ? "تم الرد" : "جديدة"), el("p", { className: "muted" }, `${m.studentName || ""} | ${fmt(m.createdAt)}`), el("p", { style: "white-space:pre-wrap" }, m.body), el("div", { className: "field" }, reply), el("div", { className: "row-actions" }, go, del)));
+      });
+    }
+    load().catch(e => notice(note, errMsg(e)));
+  });
+}

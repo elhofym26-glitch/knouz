@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>كنوز اللغة العربية للأستاذ محمد عبد القادر | اللغة العربية</title>
+<meta name="description" content="كنوز اللغة العربية: منصة تعليمية إلكترونية للأستاذ محمد عبد القادر: محاضرات وامتحانات وواجبات ومكتبة أدبية لطلاب المرحلتين الإعدادية والثانوية.">
+<link rel="canonical" href="https://elhofym26-glitch.github.io/knooz/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:title" content="كنوز اللغة العربية للأستاذ محمد عبد القادر">
+<meta property="og:description" content="محاضرات وامتحانات وواجبات ومكتبة أدبية.">
+<meta property="og:image" content="https://elhofym26-glitch.github.io/knooz/assets/hero.jpg">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"EducationalOrganization","name":"كنوز اللغة العربية للأستاذ محمد عبد القادر","inLanguage":"ar"}</script>
+<link rel="icon" href="assets/logo.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+</head>
+<body data-page="home">
+<a class="skip" href="#content">تخطي إلى المحتوى</a>
+
+<header class="topbar">
+  <button class="btn ghost icon" id="menuBtn" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="drawer" hidden>☰</button>
+  <a class="brand" href="./"><img data-brand="logo" src="assets/logo.png" alt="كنوز اللغة العربية للأستاذ محمد عبد القادر" class="logo-wide"><span class="calli calli-head">عاشق اللغة العربية</span><span class="sr-only" data-brand="name">كنوز اللغة العربية للأستاذ محمد عبد القادر</span></a>
+  <span class="spacer"></span>
+  <button class="btn ghost icon" id="themeBtn" type="button" aria-label="تبديل الوضع الفاتح والداكن">◐</button>
+  <button class="btn ghost" id="logoutBtn" type="button" hidden>تسجيل الخروج</button>
+</header>
+<div class="ornament" aria-hidden="true"></div>
+
+<div id="scrim" class="scrim" hidden></div>
+<nav id="drawer" class="drawer" aria-label="أقسام المنصة" hidden>
+  <ul id="navList"></ul>
+</nav>
+
+<main id="content" tabindex="-1">
+  <div id="globalNotice" class="notice" role="status"></div>
+
+  <!-- زائر -->
+  <section id="guestView">
+    <article class="hero">
+      <div>
+        <p class="calli calli-hero">عاشق اللغة العربية</p>
+        <h1>تعلّم اللغة العربية بأسلوب عصري</h1>
+        <p>محاضرات وامتحانات وواجبات ومكتبة أدبية في مكان واحد، لجميع الصفوف من الأول الإعدادي حتى الثاني بكالوريا.</p>
+        <div class="actions"><a class="btn" href="#auth" data-open-auth="register">إنشاء حساب</a><a class="btn ghost" href="#auth" data-open-auth="login">تسجيل الدخول</a></div>
+      </div>
+      <img data-brand="hero" src="assets/hero.jpg" alt="الأستاذ محمد عبد القادر، معًا نحو مستقبل أفضل" width="1025" height="1121" loading="lazy">
+    </article>
+
+    <section id="auth" class="card auth" aria-labelledby="authTitle">
+      <h2 id="authTitle" class="sr-only">الدخول إلى المنصة</h2>
+      <div class="tabs" role="tablist" aria-label="نوع العملية">
+        <button role="tab" id="tab-login" aria-selected="true" aria-controls="loginPanel" type="button">تسجيل الدخول</button>
+        <button role="tab" id="tab-register" aria-selected="false" aria-controls="registerPanel" tabindex="-1" type="button">حساب جديد</button>
+      </div>
+      <div id="authNotice" class="notice" role="alert" tabindex="-1"></div>
+
+      <div id="loginPanel" role="tabpanel" aria-labelledby="tab-login">
+        <form id="loginForm" novalidate>
+          <div class="field"><label for="l-email">البريد الإلكتروني</label><input id="l-email" name="email" type="email" autocomplete="email" required dir="ltr"><div class="err" id="l-email-err"></div></div>
+          <div class="field"><label for="l-pass">كلمة المرور</label><input id="l-pass" name="password" type="password" autocomplete="current-password" required dir="ltr"><div class="err" id="l-pass-err"></div></div>
+          <button class="btn" type="submit">دخول</button>
+          <button class="link-btn" type="button" id="forgotBtn">نسيت كلمة المرور؟</button>
+        </form>
+      </div>
+
+      <div id="registerPanel" role="tabpanel" aria-labelledby="tab-register" hidden>
+        <form id="registerForm" novalidate>
+          <div class="field"><label for="r-name">الاسم بالكامل</label><input id="r-name" name="fullName" autocomplete="name" required><div class="err" id="r-name-err"></div></div>
+          <div class="field"><label for="r-email">البريد الإلكتروني</label><input id="r-email" name="email" type="email" autocomplete="email" required dir="ltr"><div class="err" id="r-email-err"></div></div>
+          <div class="field"><label for="r-phone">رقم هاتف الطالب</label><input id="r-phone" name="studentPhone" type="tel" inputmode="numeric" autocomplete="tel" required dir="ltr" placeholder="01XXXXXXXXX"><div class="err" id="r-phone-err"></div></div>
+          <div class="field"><label for="r-parent">رقم هاتف ولي الأمر</label><input id="r-parent" name="parentPhone" type="tel" inputmode="numeric" required dir="ltr" placeholder="01XXXXXXXXX"><div class="err" id="r-parent-err"></div></div>
+          <div class="field"><label for="r-grade">الصف الدراسي</label>
+            <select id="r-grade" name="grade" required>
+              <option value="">اختر الصف</option>
+              <option value="prep1">الصف الأول الإعدادي</option>
+              <option value="prep2">الصف الثاني الإعدادي</option>
+              <option value="prep3">الصف الثالث الإعدادي</option>
+              <option value="sec1">الصف الأول الثانوي</option>
+              <option value="sec2">الصف الثاني الثانوي</option>
+              <option value="sec3">الصف الثالث الثانوي</option>
+              <option value="bac2">الصف الثاني بكالوريا</option>
+            </select><div class="err" id="r-grade-err"></div></div>
+          <div class="field"><label for="r-pass">كلمة المرور</label><input id="r-pass" name="password" type="password" autocomplete="new-password" required minlength="8" dir="ltr" aria-describedby="r-pass-hint"><div id="r-pass-hint" class="muted">8 أحرف على الأقل، وتحتوي على حروف وأرقام.</div><div class="err" id="r-pass-err"></div></div>
+          <div class="field"><label for="r-pass2">تأكيد كلمة المرور</label><input id="r-pass2" name="password2" type="password" autocomplete="new-password" required dir="ltr"><div class="err" id="r-pass2-err"></div></div>
+          <button class="btn" type="submit">إنشاء الحساب</button>
+          <p class="muted">سنرسل لك رسالة لتأكيد البريد الإلكتروني بعد التسجيل.</p>
+        </form>
+      </div>
+    </section>
+  </section>
+
+  <!-- بانتظار تأكيد البريد -->
+  <section id="verifyView" class="card auth" hidden aria-labelledby="verifyTitle">
+    <h2 id="verifyTitle">أكّد بريدك الإلكتروني</h2>
+    <p>أرسلنا رسالة تأكيد إلى <strong id="verifyEmail" dir="ltr"></strong>. افتح الرسالة واضغط على الرابط، ثم ارجع هنا.</p>
+    <div class="actions"><button class="btn" id="verifiedBtn" type="button">أكدت بريدي</button><button class="btn ghost" id="resendBtn" type="button">إعادة إرسال الرسالة</button></div>
+  </section>
+
+  <!-- واجهة الطالب -->
+  <div id="studentView" hidden>
+    <section class="sect" id="s-home" data-title="الرئيسية" aria-labelledby="homeTitle">
+      <div class="card profile-head">
+        <div><h1 id="homeTitle">أهلًا</h1><p class="muted" id="homeGrade"></p></div>
+      </div>
+      <h2>ملخصك</h2>
+      <div class="grid">
+        <article class="card"><h3>الإنجازات</h3><div class="stat" id="stAch">0</div></article>
+        <article class="card"><h3>ترتيبك</h3><div class="stat" id="stRank">—</div></article>
+        <article class="card"><h3>متوسط الدرجات</h3><div class="stat" id="stAvg">—</div></article>
+        <article class="card"><h3>امتحانات مكتملة</h3><div class="stat" id="stExams">0</div></article>
+      </div>
+      <h2>إنجازاتك</h2>
+      <div id="achList" class="grid"></div>
+      <h2>آخر الإشعارات</h2>
+      <div class="empty" id="homeNotifs">لا توجد إشعارات حاليًا.</div>
+    </section>
+    <section class="sect" id="s-lectures" data-title="المحاضرات" hidden aria-labelledby="lecH">
+      <h1 id="lecH">المحاضرات</h1>
+      <div id="lecList" class="grid"><p class="empty">جاري التحميل...</p></div>
+      <dialog id="lecDialog" aria-labelledby="lecTitle">
+        <h2 id="lecTitle"></h2>
+        <div id="lecNotice" class="notice" role="status"></div>
+        <div id="lecContent"></div>
+        <button class="btn ghost" type="button" id="lecClose">إغلاق</button>
+      </dialog>
+    </section>
+    <section class="sect" id="s-exams" data-title="الامتحانات" hidden aria-labelledby="sxH">
+      <h1 id="sxH">الامتحانات</h1>
+      <div id="sxNotice" class="notice" role="status"></div>
+      <div id="sxList" class="grid"><p class="empty">جاري التحميل...</p></div>
+      <dialog id="exDialog" class="exam-dialog" aria-labelledby="exTitleD">
+        <div class="exam-head"><h2 id="exTitleD"></h2><div class="timer" id="exTimer" role="timer" aria-live="off"></div></div>
+        <div id="exNote" class="notice" role="status"></div>
+        <div id="exQs"></div>
+        <div class="row-actions"><button class="btn" type="button" id="exSubmit">تسليم الامتحان</button><button class="btn ghost" type="button" id="exLeave">حفظ والخروج (للمتابعة لاحقًا)</button></div>
+      </dialog>
+    </section>
+    <section class="sect" id="s-homework" data-title="الواجبات" hidden aria-labelledby="hwH">
+      <h1 id="hwH">الواجبات</h1>
+      <div id="hwList" class="grid"><p class="empty">جاري التحميل...</p></div>
+      <dialog id="hwDialog" aria-labelledby="hwTitle">
+        <h2 id="hwTitle"></h2>
+        <div id="hwContent"></div>
+        <p id="hwStatus" class="muted" aria-live="polite"></p>
+        <div id="hwNotice" class="notice" role="status"></div>
+        <form id="hwForm" novalidate>
+          <div class="field"><label for="hw-text">إجابتك</label><textarea id="hw-text" rows="5"></textarea></div>
+          <div class="field"><label for="hw-link">رابط الإجابة (اختياري، يبدأ بـ https://)</label><input id="hw-link" type="url" dir="ltr"></div>
+          <button class="btn" type="submit">تسليم الواجب</button>
+        </form>
+        <button class="btn ghost" type="button" id="hwClose">إغلاق</button>
+      </dialog>
+    </section>
+    <section class="sect" id="s-library" data-title="المكتبة الأدبية" hidden aria-labelledby="lbH">
+      <h1 id="lbH">المكتبة الأدبية</h1>
+      <div class="card filters"><div class="field"><label for="lbCat">القسم</label><select id="lbCat"><option value="">كل الأقسام</option></select></div></div>
+      <div id="lbList" class="grid"><p class="empty">جاري التحميل...</p></div>
+      <dialog id="lbDialog" aria-labelledby="lbTitleD">
+        <h2 id="lbTitleD"></h2>
+        <p id="lbBodyD" style="white-space:pre-wrap"></p>
+        <a id="lbLink" class="btn" href="#" target="_blank" rel="noopener noreferrer" hidden>فتح الرابط</a>
+        <button class="btn ghost" type="button" id="lbClose">إغلاق</button>
+      </dialog>
+    </section>
+    <section class="sect" id="s-results" data-title="درجاتي ونتائجي" hidden aria-labelledby="srH">
+      <h1 id="srH">درجاتي ونتائجي</h1>
+      <div id="rankBox" class="card"></div>
+      <div id="srList" class="grid"><p class="empty">ستظهر نتائجك هنا بعد أداء الامتحانات.</p></div>
+      <dialog id="rsDialog" aria-labelledby="rsTitle">
+        <h2 id="rsTitle"></h2>
+        <div id="rsNotice" class="notice" role="status"></div>
+        <div id="rsBody"></div>
+        <button class="btn ghost" type="button" id="rsClose">إغلاق</button>
+      </dialog>
+    </section>
+    <section class="sect" id="s-certs" data-title="شهاداتي" hidden aria-labelledby="cfH">
+      <h1 id="cfH">شهاداتي</h1>
+      <p class="muted" id="ptsBox"></p>
+      <div id="certList" class="grid"><p class="empty">جاري التحميل...</p></div>
+    </section>
+    <section class="sect" id="s-notifs" data-title="الإشعارات" hidden aria-labelledby="ntH">
+      <h1 id="ntH">الإشعارات</h1>
+      <div id="ntList" class="grid"><p class="empty">جاري التحميل...</p></div>
+    </section>
+    <section class="sect" id="s-schedule" data-title="المواعيد" hidden aria-labelledby="scH">
+      <h1 id="scH">المواعيد</h1>
+      <div id="scList" class="grid"><p class="empty">جاري التحميل...</p></div>
+    </section>
+    <section class="sect" id="s-profile" data-title="الملف الشخصي" hidden aria-labelledby="profTitle">
+      <h2>إنجازاتي</h2>
+      <div id="achList2" class="grid"></div>
+      <h1 id="profTitle">الملف الشخصي</h1>
+      <article class="card"><dl id="profData"></dl></article>
+      <div id="profNotice" class="notice" role="status"></div>
+      <form id="profileForm" class="card" novalidate>
+        <h2>تعديل البيانات</h2>
+        <div class="field"><label for="p-name">الاسم بالكامل</label><input id="p-name" required><div class="err" id="p-name-err"></div></div>
+        <div class="field"><label for="p-phone">رقم هاتف الطالب</label><input id="p-phone" type="tel" dir="ltr" required><div class="err" id="p-phone-err"></div></div>
+        <div class="field"><label for="p-parent">رقم هاتف ولي الأمر</label><input id="p-parent" type="tel" dir="ltr" required><div class="err" id="p-parent-err"></div></div>
+        <button class="btn" type="submit">حفظ</button>
+      </form>
+      <form id="passForm" class="card" novalidate>
+        <h2>تغيير كلمة المرور</h2>
+        <div class="field"><label for="pw-old">كلمة المرور الحالية</label><input id="pw-old" type="password" dir="ltr" autocomplete="current-password" required><div class="err" id="pw-old-err"></div></div>
+        <div class="field"><label for="pw-new">كلمة المرور الجديدة</label><input id="pw-new" type="password" dir="ltr" autocomplete="new-password" required><div class="err" id="pw-new-err"></div></div>
+        <div class="field"><label for="pw-new2">تأكيد كلمة المرور الجديدة</label><input id="pw-new2" type="password" dir="ltr" autocomplete="new-password" required><div class="err" id="pw-new2-err"></div></div>
+        <button class="btn" type="submit">تغيير</button>
+      </form>
+    </section>
+    <section class="sect" id="s-contact" data-title="التواصل مع الإدارة" hidden aria-labelledby="ctH">
+      <h1 id="ctH">التواصل مع الإدارة</h1>
+      <div id="ctInfo" class="card"></div>
+      <form id="ctForm" class="card" novalidate>
+        <h2>إرسال رسالة</h2>
+        <div class="field"><label for="ct-type">النوع</label><select id="ct-type"><option value="inquiry">استفسار</option><option value="complaint">شكوى</option><option value="help">طلب مساعدة</option></select></div>
+        <div class="field"><label for="ct-subject">العنوان</label><input id="ct-subject" maxlength="120"></div>
+        <div class="field"><label for="ct-body">الرسالة</label><textarea id="ct-body" rows="4" maxlength="2000"></textarea></div>
+        <button class="btn" type="submit">إرسال</button>
+      </form>
+      <div id="ctNote" class="notice" role="status"></div>
+      <h2>رسائلي والردود</h2>
+      <div id="ctList" class="grid"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="footer"><p class="calli">عاشق اللغة العربية</p><p>© كنوز اللغة العربية للأستاذ محمد عبد القادر</p></footer>
+<script>
+/* تشخيص: لو script.js ما اشتغلش تظهر رسالة توضح السبب */
+window.addEventListener("error", function (e) {
+  var n = document.getElementById("globalNotice"); if (!n) return;
+  n.className = "notice error"; n.textContent = "خطأ في الكود: " + (e.message || "غير معروف") + (e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : "");
+});
+setTimeout(function () {
+  if (window.__lmsReady) return;
+  var n = document.getElementById("globalNotice"); if (!n || n.textContent) return;
+  n.className = "notice error";
+  n.textContent = location.protocol === "file:" ? "افتح الموقع بـ Live Server (زر Go Live). فتح الملف مباشرة لا يعمل." : "ملف script.js لم يعمل. تأكد أن اسمه script.js بالظبط (من غير .txt) وأنه في نفس فولدر index.html، وافتح F12 > Console.";
+}, 2500);
+</script>
+<script type="module" src="script.js"></script>
+</body>
+</html>

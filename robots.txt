@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Sitemap: https://elhofym26-glitch.github.io/knooz/sitemap.xml
