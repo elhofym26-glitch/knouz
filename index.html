@@ -13,6 +13,12 @@
 <meta property="og:image" content="https://elhofym26-glitch.github.io/knouz/assets/hero.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"EducationalOrganization","name":"كنوز اللغة العربية للأستاذ محمد عبد القادر","inLanguage":"ar"}</script>
 <link rel="icon" href="assets/logo.png" type="image/png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="apple-touch-icon" href="icon-512.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="كنوز">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&display=swap">
@@ -242,6 +248,64 @@ setTimeout(function () {
   n.className = "notice error";
   n.textContent = location.protocol === "file:" ? "افتح الموقع بـ Live Server (زر Go Live). فتح الملف مباشرة لا يعمل." : "ملف script.js لم يعمل. تأكد أن اسمه script.js بالظبط (من غير .txt) وأنه في نفس فولدر index.html، وافتح F12 > Console.";
 }, 2500);
+</script>
+<style>
+#installBtn{position:fixed;inset-inline-start:1rem;bottom:1rem;z-index:60;box-shadow:var(--shadow)}
+#installBtn[hidden]{display:none}
+#installHint{position:fixed;inset-inline-start:1rem;bottom:4.6rem;z-index:60;max-width:22rem;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);padding:.8rem 1rem;box-shadow:var(--shadow);font-size:.95rem;line-height:1.8}
+#installHint[hidden]{display:none}
+</style>
+<button id="installBtn" class="btn" type="button" hidden>ثبّت تطبيق كنوز</button>
+<div id="installHint" hidden></div>
+<script>
+/* تثبيت التطبيق على الموبايل + تشغيل العمل بدون إنترنت */
+(function () {
+  var btn = document.getElementById("installBtn");
+  var hint = document.getElementById("installHint");
+  if (!btn || !hint) return;
+
+  var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  if (standalone) return;
+
+  var deferred = null;
+
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    deferred = e;
+    btn.hidden = false;
+  });
+
+  window.addEventListener("appinstalled", function () {
+    deferred = null;
+    btn.hidden = true;
+    hint.hidden = true;
+  });
+
+  btn.addEventListener("click", function () {
+    if (deferred) {
+      var promptEvent = deferred;
+      deferred = null;
+      btn.hidden = true;
+      promptEvent.prompt();
+      if (promptEvent.userChoice && promptEvent.userChoice.then) promptEvent.userChoice.then(function () {});
+      return;
+    }
+    if (hint.innerHTML) hint.hidden = !hint.hidden;
+  });
+
+  var ua = navigator.userAgent || "";
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (isIOS) {
+    hint.innerHTML = "لتثبيت التطبيق على الآيفون: اضغط زر المشاركة (المربع اللي فوقه سهم) في سفاري، وبعدين اختار «إضافة إلى الشاشة الرئيسية».";
+    btn.hidden = false;
+  }
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    });
+  }
+})();
 </script>
 <script type="module" src="script.js"></script>
 </body>
