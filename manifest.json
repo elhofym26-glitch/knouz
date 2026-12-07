@@ -1,4 +1,4 @@
-
+{
   "id": "./",
   "name": "كنوز اللغة العربية للأستاذ محمد عبد القادر",
   "short_name": "كنوز",
@@ -8,13 +8,16 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#f7eeda",
   "theme_color": "#16344f",
   "icons": [
     {
-      "src": "icon-512.png",
+      "src": "icon-512.png.txt",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
