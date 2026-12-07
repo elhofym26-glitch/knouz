@@ -250,11 +250,13 @@ h1,h2,h3{color:var(--navy);line-height:1.35}
 .scrim{position:fixed;inset:0;background:rgba(15,37,55,.5);z-index:30}
 .drawer ul{list-style:none;margin:0;padding:0;display:grid;gap:.25rem}
 .drawer a{
-  display:block;padding:.65rem .8rem;border-radius:var(--radius-sm);text-decoration:none;
-  color:var(--text);min-height:44px;border:1px solid transparent;
+  display:flex;align-items:center;gap:.6rem;padding:.65rem .8rem;border-radius:var(--radius-sm);
+  text-decoration:none;color:var(--text);min-height:44px;border:1px solid transparent;line-height:1.4;
 }
+.drawer a svg{flex:0 0 auto;opacity:.82;color:var(--teal)}
+.drawer a[aria-current="page"] svg{opacity:1;color:var(--accent)}
 .drawer a:hover{background:var(--surface-2)}
-.drawer a[aria-current="page"]{background:var(--navy);color:var(--primary-contrast);font-weight:700}
+.drawer a[aria-current="page"]{background:var(--navy);color:var(--primary-contrast);font-weight:700;box-shadow:inset -4px 0 0 var(--accent)}
 .sect[hidden]{display:none}
 
 /* ---------- النوافذ المنبثقة ---------- */
@@ -357,3 +359,55 @@ body.has-installbar{padding-bottom:6.5rem}
   body{padding-bottom:env(safe-area-inset-bottom)}
   .installbar{display:none}
 }
+
+/* ---------- شاشة الافتتاح ---------- */
+.splash{position:fixed;inset:0;z-index:999;display:grid;place-items:center;text-align:center;
+  background:radial-gradient(circle at 50% 26%,#fffdf6 0%,var(--bg) 52%,#efe0c4 100%);
+  animation:splashOut .5s ease 3.4s forwards;transition:opacity .45s ease,visibility .45s}
+[data-theme="dark"] .splash{background:radial-gradient(circle at 50% 26%,#17384f 0%,var(--bg) 55%,#0a1a26 100%)}
+.splash.is-gone{opacity:0;visibility:hidden}
+.splash-inner{display:grid;justify-items:center;gap:.3rem;padding:1.5rem}
+.splash-face{display:grid;place-items:center;width:132px;height:132px;border-radius:50%;overflow:hidden;
+  background:var(--surface);
+  box-shadow:0 0 0 6px var(--surface),0 0 0 9px var(--accent),0 0 0 18px rgba(226,135,47,.12),0 16px 36px rgba(22,52,79,.22)}
+.splash-face img{width:100%;height:100%;object-fit:cover;display:block}
+.splash-name{margin:.9rem 0 0;font-size:clamp(3.6rem,17vw,6rem);line-height:1.15;color:var(--navy);font-weight:700;letter-spacing:-.01em}
+.splash-sub{margin:.35rem 0 0;font-size:clamp(1rem,4vw,1.3rem);color:var(--teal);letter-spacing:.16em;font-weight:600}
+.splash-rule{width:150px;height:3px;border-radius:3px;margin:1rem 0 .45rem;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+.splash-by{margin:0;font-size:.85rem;color:var(--muted)}
+@keyframes splashOut{to{opacity:0;visibility:hidden}}
+@media (min-width:820px){
+  .splash-face{width:168px;height:168px}
+}
+
+/* ---------- زرار «إضافة جديد» ونافذة الرفع ---------- */
+.fab{position:fixed;inset-inline-end:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));z-index:60;
+  display:inline-flex;align-items:center;gap:.5rem;padding:.85rem 1.15rem;border-radius:999px;
+  background:var(--accent);color:#3a1e05;border:none;font-weight:800;box-shadow:0 12px 28px rgba(226,135,47,.38)}
+.fab:hover{filter:brightness(1.05)}
+.fab svg{display:block}
+.updialog{position:fixed;inset:0;z-index:900;display:grid;place-items:center;padding:1rem;
+  background:rgba(15,37,55,.55)}
+.updialog[hidden]{display:none}
+.upcard{width:min(560px,100%);max-height:90vh;overflow:auto;background:var(--surface);color:var(--text);
+  border:1px solid var(--border-strong);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.15rem}
+.upcard h2{margin:0 0 .25rem;font-size:1.25rem}
+.upcard .muted{margin:0 0 .9rem;font-size:.9rem}
+.upcard .field{margin-bottom:.75rem}
+.file-input{width:100%;padding:.6rem;border:1.5px dashed var(--border-strong);border-radius:var(--radius-sm);
+  background:var(--bg-soft);font:inherit;color:var(--text)}
+.up-preview:empty{display:none}
+.up-preview{margin:.25rem 0 .85rem}
+.up-thumb{max-width:100%;max-height:180px;border-radius:var(--radius-sm);border:1px solid var(--border);display:block}
+.up-progress{height:10px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin:.25rem 0 .75rem}
+.up-progress[hidden]{display:none}
+.up-progress span{display:block;height:100%;width:0;background:var(--teal);transition:width .2s ease}
+.up-state{font-size:.85rem;margin:.35rem 0 0}
+.upcard .row-actions{display:flex;gap:.5rem;justify-content:flex-start;margin-top:.5rem}
+
+/* معاينة الملف جوه كارت الأدمن */
+.card-media{display:block;max-width:100%;max-height:200px;border-radius:var(--radius-sm);border:1px solid var(--border);margin-top:.6rem;object-fit:cover}
+video.card-media{width:100%}
+audio.card-media{width:100%;height:42px}
+.card-media-btn{margin-top:.6rem;display:inline-flex}
