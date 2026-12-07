@@ -80,12 +80,39 @@ if (scrim) scrim.addEventListener("click", () => setDrawer(false));
 document.addEventListener("keydown", e => { if (e.key === "Escape" && drawer && drawer.classList.contains("open")) setDrawer(false); });
 
 let navHandler = null;
+
+// ---------- أيقونات الأقسام (SVG مرسومة، مش خط) ----------
+const ICONS = {
+  home:'<path d="M3.5 11.3 12 3.8l8.5 7.5V20a1 1 0 0 1-1 1h-4.6v-6H9.1v6H4.5a1 1 0 0 1-1-1z"/>',
+  video:'<rect x="3" y="6.5" width="12.5" height="11" rx="2"/><path d="M15.5 11.5 20.5 8.6v6.8l-5-2.9z"/>',
+  exam:'<path d="M15.5 4H6.5A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M15.5 4v4H19"/><path d="M9 13.5h6M9 16.5h4"/>',
+  homework:'<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 3.5h6v3H9z"/><path d="M9 12h6M9 15.5h4"/>',
+  library:'<path d="M5 4.5h10.5A3.5 3.5 0 0 1 19 8v12H8.5A3.5 3.5 0 0 1 5 16.5z"/><path d="M5 16.5h14"/>',
+  stories:'<path d="M7 4h11v13a3 3 0 0 1-3 3H8a2.5 2.5 0 0 1 0-5h10"/><path d="M10 8h5M10 11h4"/>',
+  results:'<path d="M4 20V13M10 20V6M16 20v-5"/><path d="M3 20h18"/>',
+  certs:'<circle cx="12" cy="9" r="5"/><path d="M8.6 13.3 7 21l5-2.6L17 21l-1.6-7.7"/>',
+  notifs:'<path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 4 1.4 5.3 1.9 5.8H4.6c.5-.5 1.9-1.8 1.9-5.8z"/><path d="M10 19a2 2 0 0 0 4 0"/>',
+  schedule:'<rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M8 3.5v4M16 3.5v4M4 10.5h16"/>',
+  profile:'<circle cx="12" cy="8.2" r="3.6"/><path d="M4.8 20c1.2-3.5 3.9-5.2 7.2-5.2s6 1.7 7.2 5.2"/>',
+  contact:'<path d="M4 5.5h16v11H9.5L4 20.5z"/>',
+  users:'<circle cx="9.5" cy="8" r="3.4"/><path d="M2.8 19c1-3.2 3.5-4.8 6.7-4.8S15 15.8 16 19"/><path d="M16.6 5.2a3 3 0 0 1 0 5.6M18 14.6c1.9.6 3.1 2 3.6 4.4"/>',
+  folder:'<path d="M3 7.5a2 2 0 0 1 2-2h3.8l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  trophy:'<path d="M8 4h8v4.5a4 4 0 0 1-8 0z"/><path d="M8 5.5H5.2v1.8a3.2 3.2 0 0 0 3.2 3.2M16 5.5h2.8v1.8a3.2 3.2 0 0 1-3.2 3.2"/><path d="M12 12.5V16M9.5 20h5M10.5 20v-2.5h3V20"/>',
+  mail:'<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.6 7 12 13l8.4-6"/>',
+  shield:'<path d="M12 3.5 19 6v5.5c0 4-2.9 7-7 9-4.1-2-7-5-7-9V6z"/><path d="M9.5 12l1.8 1.8 3.4-3.6"/>'
+};
+function iconSvg(key) {
+  const body = ICONS[key];
+  if (!body) return "";
+  return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + body + '</svg>';
+}
+
 function buildNav(items, container) {
   const ul = $("#navList"); if (!ul || !container) return;
   ul.innerHTML = "";
-  items.forEach(([id, label]) => {
+  items.forEach(([id, label, icon]) => {
     const li = document.createElement("li"), a = document.createElement("a");
-    a.href = "#" + id; a.textContent = label; li.append(a); ul.append(li);
+    a.href = "#" + id; a.innerHTML = iconSvg(icon) + "<span>" + label + "</span>"; li.append(a); ul.append(li);
   });
   // على الشاشات الكبيرة القائمة بتظهر ثابتة على الجنب، فمش محتاجين زرار ☰
   document.body.classList.toggle("has-nav", items.length > 0);
@@ -104,8 +131,8 @@ function buildNav(items, container) {
   navHandler = show; window.addEventListener("hashchange", show); show();
 }
 
-const STUDENT_NAV = [["s-home","الرئيسية"],["s-lectures","المحاضرات"],["s-exams","الامتحانات"],["s-homework","الواجبات"],["s-library","المكتبة الأدبية"],["s-stories","قصص"],["s-results","درجاتي ونتائجي"],["s-certs","شهاداتي"],["s-notifs","الإشعارات"],["s-schedule","المواعيد"],["s-profile","الملف الشخصي"],["s-contact","التواصل مع الإدارة"]];
-const ADMIN_NAV = [["a-dashboard","الإحصائيات"],["a-students","إدارة الطلاب"],["a-content","المحاضرات والملفات"],["a-homework","الواجبات"],["a-exams","الامتحانات وبنك الأسئلة"],["a-library","المكتبة الأدبية"],["a-stories","القصص"],["a-notifs","الإشعارات"],["a-results","النتائج"],["a-rewards","الإنجازات والشهادات والترتيب"],["a-messages","الرسائل وبيانات التواصل"],["a-admins","إدارة الأدمن"]];
+const STUDENT_NAV = [["s-home","الرئيسية","home"],["s-lectures","المحاضرات","video"],["s-exams","الامتحانات","exam"],["s-homework","الواجبات","homework"],["s-library","المكتبة الأدبية","library"],["s-stories","قصص","stories"],["s-results","درجاتي ونتائجي","results"],["s-certs","شهاداتي","certs"],["s-notifs","الإشعارات","notifs"],["s-schedule","المواعيد","schedule"],["s-profile","الملف الشخصي","profile"],["s-contact","التواصل مع الإدارة","contact"]];
+const ADMIN_NAV = [["a-dashboard","الإحصائيات","results"],["a-students","إدارة الطلاب","users"],["a-content","المحاضرات والملفات","folder"],["a-homework","الواجبات","homework"],["a-exams","الامتحانات وبنك الأسئلة","exam"],["a-library","المكتبة الأدبية","library"],["a-stories","القصص","stories"],["a-notifs","الإشعارات","notifs"],["a-results","النتائج","results"],["a-rewards","الإنجازات والشهادات والترتيب","trophy"],["a-messages","الرسائل وبيانات التواصل","mail"],["a-admins","إدارة الأدمن","shield"]];
 
 // ---------- validation ----------
 function fieldError(input, msg) {
