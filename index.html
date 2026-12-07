@@ -15,7 +15,7 @@
 <link rel="icon" href="assets/logo.png" type="image/png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#16344f">
-<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-512.png.txt">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="كنوز">
@@ -28,6 +28,39 @@
 <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
 </head>
 <body data-page="home">
+<div id="splash" class="splash" role="presentation">
+  <div class="splash-inner">
+    <span class="splash-face"><img src="https://res.cloudinary.com/wydjfqec/image/upload/f_auto,q_auto,w_384/knouz/teacher-splash.png" alt="الأستاذ محمد عبد القادر" width="384" height="384" loading="eager" decoding="async"></span>
+    <p class="splash-name calli">كنوز</p>
+    <p class="splash-sub">في اللغة العربية</p>
+    <span class="splash-rule" aria-hidden="true"></span>
+    <p class="splash-by">الأستاذ محمد عبد القادر</p>
+  </div>
+</div>
+<script>
+(function () {
+  var s = document.getElementById("splash");
+  if (!s) return;
+  var seen = false;
+  try { seen = sessionStorage.getItem("knouz-splash") === "1"; } catch (e) {}
+  var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  if (seen && !standalone) { s.parentNode.removeChild(s); return; }
+  var t0 = Date.now(), done = false;
+  function hide() {
+    if (done) return;
+    done = true;
+    s.classList.add("is-gone");
+    try { sessionStorage.setItem("knouz-splash", "1"); } catch (e) {}
+    setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 600);
+  }
+  var min = standalone ? 950 : 700;
+  window.addEventListener("load", function () {
+    setTimeout(hide, Math.max(0, min - (Date.now() - t0)));
+  });
+  setTimeout(hide, 3200);
+})();
+</script>
+
 <a class="skip" href="#content">تخطي إلى المحتوى</a>
 
 <header class="topbar">
