@@ -6,6 +6,9 @@
 <meta name="robots" content="noindex,nofollow">
 <title>لوحة التحكم | كنوز اللغة العربية للأستاذ محمد عبد القادر</title>
 <link rel="icon" href="assets/logo.png" type="image/png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16344f">
+<link rel="apple-touch-icon" href="icon-512.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -152,15 +155,18 @@
         <form id="exForm" class="card" novalidate>
           <h2 id="exFormTitle">إنشاء امتحان</h2>
           <div class="field"><label for="ex-title">عنوان الامتحان</label><input id="ex-title" required><div class="err" id="ex-title-err"></div></div>
-          <div class="field"><label for="ex-desc">الوصف</label><textarea id="ex-desc" rows="2"></textarea></div>
           <div class="field"><label for="ex-grade">الصف</label><select id="ex-grade"><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
-          <div class="field"><label for="ex-start">بداية الامتحان</label><input id="ex-start" type="datetime-local" dir="ltr" required></div>
-          <div class="field"><label for="ex-end">نهاية الامتحان (آخر وقت للدخول)</label><input id="ex-end" type="datetime-local" dir="ltr" required></div>
           <div class="field"><label for="ex-dur">المدة بالدقائق</label><input id="ex-dur" type="number" min="1" max="600" value="30" dir="ltr"></div>
-          <div class="field"><label for="ex-att">عدد المحاولات (1 إلى 5)</label><input id="ex-att" type="number" min="1" max="5" value="1" dir="ltr"></div>
-          <div class="field"><label for="ex-pass">درجة النجاح (نسبة مئوية)</label><input id="ex-pass" type="number" min="0" max="100" value="50" dir="ltr"></div>
-          <label class="check"><input type="checkbox" id="ex-shuffle"> ترتيب الأسئلة عشوائيًا لكل طالب</label>
-          <div class="field"><label for="ex-status">الحالة</label><select id="ex-status"><option value="draft">مخفي (مسودة)</option><option value="published">منشور</option><option value="closed">مغلق</option></select></div>
+          <details class="adv">
+            <summary>خيارات إضافية (اختياري)</summary>
+            <div class="field"><label for="ex-desc">الوصف</label><textarea id="ex-desc" rows="2"></textarea></div>
+            <div class="field"><label for="ex-start">بداية الامتحان</label><input id="ex-start" type="datetime-local" dir="ltr" required></div>
+            <div class="field"><label for="ex-end">نهاية الامتحان (آخر وقت للدخول)</label><input id="ex-end" type="datetime-local" dir="ltr" required></div>
+            <div class="field"><label for="ex-att">عدد المحاولات (1 إلى 5)</label><input id="ex-att" type="number" min="1" max="5" value="1" dir="ltr"></div>
+            <div class="field"><label for="ex-pass">درجة النجاح (نسبة مئوية)</label><input id="ex-pass" type="number" min="0" max="100" value="50" dir="ltr"></div>
+            <label class="check"><input type="checkbox" id="ex-shuffle"> ترتيب الأسئلة عشوائيًا لكل طالب</label>
+            <div class="field"><label for="ex-status">الحالة</label><select id="ex-status"><option value="published">منشور</option><option value="draft">مخفي (مسودة)</option><option value="closed">مغلق</option></select></div>
+          </details>
           <p id="exLock" class="notice" hidden>تم بدء محاولات على هذا الامتحان، لذلك لا يمكن تغيير أسئلته. يمكنك تعديل باقي البيانات.</p>
           <div id="exQWrap">
             <div class="field"><label for="ex-src">مصدر الأسئلة</label><select id="ex-src"><option value="manual">اختيار يدوي من البنك</option><option value="random">عشوائي من البنك</option></select></div>
@@ -170,7 +176,7 @@
               <div class="field"><label for="ex-rlesson">الدرس (اختياري، لازم يطابق اسم الدرس في البنك)</label><input id="ex-rlesson"></div>
             </div>
           </div>
-          <div class="row-actions"><button class="btn" type="submit">حفظ الامتحان</button><button class="btn ghost" type="button" id="exCancel" hidden>إلغاء التعديل</button></div>
+          <div class="row-actions"><button class="btn" type="submit">نشر الامتحان</button><button class="btn ghost" type="button" id="exCancel" hidden>إلغاء التعديل</button></div>
         </form>
         <div id="exAdminNotice" class="notice" role="status"></div>
         <div id="exAdminList" class="grid"></div>
@@ -189,14 +195,31 @@
         <div id="lbAdminList" class="grid"></div>
       </div>
     </section>
+    <section class="sect" id="a-stories" data-title="القصص" hidden aria-labelledby="stAH">
+      <h1 id="stAH">القصص</h1>
+      <p id="stNoPerm" class="empty" hidden>ليس لديك صلاحية هذا القسم.</p>
+      <div id="stPanel" hidden>
+        <form id="stForm" class="card" novalidate>
+          <h2 id="stFormTitle">إضافة قصة</h2>
+          <div class="field"><label for="st-title">عنوان القصة</label><input id="st-title" required><div class="err" id="st-title-err"></div></div>
+          <div class="field"><label for="st-body">نص القصة</label><textarea id="st-body" rows="8"></textarea></div>
+          <div class="field"><label for="st-url">رابط (اختياري، https)</label><input id="st-url" type="url" dir="ltr"></div>
+          <label class="check"><input type="checkbox" id="st-pub" checked> نشر للطلاب</label>
+          <div class="row-actions"><button class="btn" type="submit">نشر القصة</button><button class="btn ghost" type="button" id="stCancel" hidden>إلغاء التعديل</button></div>
+        </form>
+        <div id="stNote" class="notice" role="status"></div>
+        <div id="stAdminList" class="grid"></div>
+      </div>
+    </section>
     <section class="sect" id="a-notifs" data-title="الإشعارات" hidden aria-labelledby="ntAH">
       <h1 id="ntAH">الإشعارات</h1>
       <p id="ntNoPerm" class="empty" hidden>ليس لديك صلاحية هذا القسم.</p>
       <div id="ntPanel" hidden>
         <form id="ntForm" class="card" novalidate>
-          <h2>إرسال إشعار</h2>
-          <div class="field"><label for="nt-title">العنوان</label><input id="nt-title" required></div><div class="field"><label for="nt-body">النص</label><textarea id="nt-body" rows="3"></textarea></div><div class="field"><label for="nt-target">المستلمون</label><select id="nt-target"><option value="all">كل الطلاب</option></select></div>
-          <div class="row-actions"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="ntCancel" hidden>إلغاء التعديل</button></div>
+          <h2>إشعار جديد</h2>
+          <p class="muted">اكتب العنوان والنص واضغط نشر. الإشعار بيوصل لكل الطلاب.</p>
+          <div class="field"><label for="nt-title">العنوان</label><input id="nt-title" required></div><div class="field"><label for="nt-body">النص</label><textarea id="nt-body" rows="3"></textarea></div>
+          <div class="row-actions"><button class="btn" type="submit">نشر الإشعار</button><button class="btn ghost" type="button" id="ntCancel" hidden>إلغاء التعديل</button></div>
         </form>
         <div id="ntNote" class="notice" role="status"></div>
         <div id="ntAdminList" class="grid"></div>
