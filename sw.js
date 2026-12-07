@@ -3,7 +3,7 @@
    الطريقة: كل ملف من نفس الموقع بيتجاب من النت الأول (بحد أقصى 6 ثواني)،
    ولو النت قطع أو اتأخر بيرجع من الكاش. طلبات فايربيز والخطوط مش بتتخزن ولا بتتعرض. */
 
-var CACHE = "knouz-v3";
+var CACHE = "knouz-v4";
 var OFFLINE_HTML = "index.html";
 var CORE = [
   "./",
@@ -20,7 +20,8 @@ var CORE = [
   "assets/logo.png",
   "assets/logo-128.png",
   "assets/hero.jpg",
-  "assets/Iavatar.svg"
+  "assets/Iavatar.svg",
+  "https://res.cloudinary.com/wydjfqec/image/upload/f_auto,q_auto,w_384/knouz/teacher-splash.png"
 ];
 var TIMEOUT_MS = 6000;
 
@@ -73,6 +74,21 @@ self.addEventListener("fetch", function (event) {
   if (request.method !== "GET") return;
   var url;
   try { url = new URL(request.url); } catch (e) { return; }
+  // صورة شاشة الافتتاح على كلاوديناري: تتخزن عشان الافتتاح يشتغل من غير نت
+  if (url.hostname === "res.cloudinary.com") {
+    event.respondWith(
+      caches.match(request, { ignoreSearch: true }).then(function (hit) {
+        return hit || fetch(request).then(function (res) {
+          if (res && res.status === 200) {
+            var copy = res.clone();
+            caches.open(CACHE).then(function (c) { c.put(request, copy); }).catch(function () {});
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
   if (url.origin !== self.location.origin) return;   // فايربيز والخطوط: سايبها للمتصفح
 
   event.respondWith(
