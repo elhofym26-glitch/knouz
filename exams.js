@@ -313,7 +313,15 @@ export function initAdminExams(fb, perms, h) {
       rows.forEach(q => pick.append(el("label", { className: "check" }, el("input", { type: "checkbox", value: q.id, checked: keep.has(q.id) }), ` ${q.text.slice(0, 80)} (${QT[q.type]} - ${q.points})`)));
     }
     $("#ex-grade").onchange = () => renderPick(new Set());
-    const resetE = () => { editingE = null; locked = false; ef.reset(); $("#exFormTitle").textContent = "إنشاء امتحان"; $("#exCancel").hidden = true; $("#exQWrap").hidden = false; $("#exLock").hidden = true; syncE(); renderPick(new Set()); };
+    const resetE = () => {
+      editingE = null; locked = false; ef.reset();
+      // افتراضيًا: يبدأ دلوقتي، ويقفل بعد 30 يوم، ومنشور — عشان الإنشاء يبقى عنوان + أسئلة + نشر
+      $("#ex-start").value = toLocalInput(new Date());
+      $("#ex-end").value = toLocalInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
+      $("#ex-status").value = "published";
+      $("#exFormTitle").textContent = "إنشاء امتحان"; $("#exCancel").hidden = true;
+      $("#exQWrap").hidden = false; $("#exLock").hidden = true; syncE(); renderPick(new Set());
+    };
     $("#exCancel").onclick = resetE;
 
     async function loadExams() {
