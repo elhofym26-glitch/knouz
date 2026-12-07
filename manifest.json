@@ -1,4 +1,5 @@
-{
+
+  "id": "./",
   "name": "كنوز اللغة العربية للأستاذ محمد عبد القادر",
   "short_name": "كنوز",
   "description": "محاضرات وامتحانات وواجبات ومكتبة أدبية لطلاب المرحلتين الإعدادية والثانوية.",
@@ -7,14 +8,16 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f9ff",
-  "theme_color": "#1d4ed8",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f7eeda",
+  "theme_color": "#16344f",
   "icons": [
     {
-      "src": "icon-512.png.txt",
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
