@@ -321,6 +321,37 @@ setTimeout(function () {
   n.textContent = location.protocol === "file:" ? "افتح الموقع بـ Live Server (زر Go Live). فتح الملف مباشرة لا يعمل." : "ملف script.js لم يعمل. تأكد أن اسمه script.js بالظبط (من غير .txt) وأنه في نفس فولدر index.html، وافتح F12 > Console.";
 }, 2500);
 </script>
+<button id="upOpen" class="btn fab" type="button" hidden>
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  <span>إضافة جديد</span>
+</button>
+<div id="upDialog" class="updialog" hidden role="dialog" aria-modal="true" aria-labelledby="upTitle">
+  <form id="upForm" class="upcard" novalidate>
+    <h2 id="upTitle">إضافة جديد</h2>
+    <p class="muted">اختار ملف من موبايلك، اكتب عنوان، وانشر. مفيش روابط.</p>
+    <div class="field">
+      <label for="up-file">الملف (صورة، PDF، فيديو، أو صوت)</label>
+      <input id="up-file" type="file" accept="image/*,application/pdf,video/*,audio/*" class="file-input">
+    </div>
+    <div id="up-preview" class="up-preview"></div>
+    <div class="field"><label for="up-title">العنوان</label><input id="up-title" maxlength="120" required></div>
+    <div class="field">
+      <label for="up-sect">ينشر فين؟</label>
+      <select id="up-sect">
+        <option value="library">المكتبة الأدبية</option>
+        <option value="stories">قصص</option>
+        <option value="notifs">إشعار للطلاب</option>
+      </select>
+    </div>
+    <div class="field"><label for="up-body">نبذة أو نص (اختياري)</label><textarea id="up-body" rows="3"></textarea></div>
+    <div id="up-progress" class="up-progress" hidden><span id="up-bar"></span></div>
+    <div id="upNote" class="notice" role="status"></div>
+    <div class="row-actions">
+      <button class="btn" id="upGo" type="submit">نشر</button>
+      <button class="btn ghost" id="upCancel" type="button">إلغاء</button>
+    </div>
+  </form>
+</div>
 <script type="module" src="script.js"></script>
 </body>
 </html>
