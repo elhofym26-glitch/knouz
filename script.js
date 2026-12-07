@@ -26,49 +26,86 @@ const errMsg = e => ERR[e?.code] || "حدث خطأ غير متوقع. حاول �
 $$("[data-brand=logo]").forEach(i => i.src = brand.logo);
 $$("[data-brand=hero]").forEach(i => i.src = brand.hero);
 $$("[data-brand=name]").forEach(i => i.textContent = brand.name);
-$("#themeBtn").addEventListener("click", () => {
+// ---------- أيقونات مرسومة بالكود، مش معتمدة على وجود الحرف في الخط ----------
+function paintIcons() {
+  const mb = $("#menuBtn");
+  if (mb && !mb.querySelector(".bars")) mb.innerHTML = '<span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>';
+  const tb = $("#themeBtn");
+  if (tb) {
+    const dark = document.documentElement.dataset.theme === "dark";
+    tb.innerHTML = dark
+      ? '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.1" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></g></svg>'
+      : '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a8.4 8.4 0 1 0 11 11z" fill="currentColor"/></svg>';
+  }
+}
+paintIcons();
+
+const themeBtn = $("#themeBtn");
+if (themeBtn) themeBtn.addEventListener("click", () => {
   const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = t; localStorage.setItem("theme", t);
+  document.documentElement.dataset.theme = t; localStorage.setItem("theme", t); paintIcons();
 });
 
 function notice(el, text, type = "error") {
+  if (!el) return;
   el.textContent = text; el.className = "notice " + (text ? type : "");
   if (text && el.tabIndex === -1) el.focus();
+}
+
+// Firebase بيتحمّل في الخلفية. أي زرار محتاجه بيستنى التحميل بدل ما يطلع رسالة خطأ.
+let fbRef = null, readyResolve = null;
+const fbReady = new Promise(r => { readyResolve = r; });
+const getFb = () => fbRef;
+async function whenReady(maxMs = 25000) {
+  if (fbRef) return fbRef;
+  await Promise.race([fbReady, new Promise(r => setTimeout(r, maxMs))]);
+  return fbRef;
+}
+function onFatal(err) {
+  console.error(err);
+  notice(globalNotice, "حدث خطأ غير متوقع: " + ((err && err.message) || "") + " — أعد تحميل الصفحة.", "error");
 }
 
 // ---------- drawer & sections ----------
 const drawer = $("#drawer"), scrim = $("#scrim"), menuBtn = $("#menuBtn");
 function setDrawer(open) {
-  drawer.hidden = false; drawer.classList.toggle("open", open); scrim.hidden = !open;
-  menuBtn.setAttribute("aria-expanded", String(open));
-  if (open) $("a", drawer)?.focus(); else menuBtn.focus();
+  if (!drawer) return;
+  drawer.hidden = false; drawer.classList.toggle("open", open);
+  if (scrim) scrim.hidden = !open;
+  if (menuBtn) menuBtn.setAttribute("aria-expanded", String(open));
+  if (open) $("a", drawer)?.focus(); else menuBtn?.focus();
 }
-menuBtn.addEventListener("click", () => setDrawer(!drawer.classList.contains("open")));
-scrim.addEventListener("click", () => setDrawer(false));
-document.addEventListener("keydown", e => { if (e.key === "Escape" && drawer.classList.contains("open")) setDrawer(false); });
+if (menuBtn) menuBtn.addEventListener("click", () => setDrawer(!drawer.classList.contains("open")));
+if (scrim) scrim.addEventListener("click", () => setDrawer(false));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && drawer && drawer.classList.contains("open")) setDrawer(false); });
 
 let navHandler = null;
 function buildNav(items, container) {
-  const ul = $("#navList"); ul.innerHTML = "";
+  const ul = $("#navList"); if (!ul || !container) return;
+  ul.innerHTML = "";
   items.forEach(([id, label]) => {
     const li = document.createElement("li"), a = document.createElement("a");
     a.href = "#" + id; a.textContent = label; li.append(a); ul.append(li);
   });
+  // على الشاشات الكبيرة القائمة بتظهر ثابتة على الجنب، فمش محتاجين زرار ☰
+  document.body.classList.toggle("has-nav", items.length > 0);
+  if (items.length && drawer && window.matchMedia("(min-width:1024px)").matches) drawer.hidden = false;
   const show = () => {
     const id = location.hash.slice(1);
     const target = items.find(i => i[0] === id) ? id : items[0][0];
     $$(".sect", container).forEach(s => s.hidden = s.id !== target);
     $$("a", ul).forEach(a => a.removeAttribute("aria-current"));
     $(`a[href="#${target}"]`, ul)?.setAttribute("aria-current", "page");
-    document.title = ($("#" + target).dataset.title || "") + " | " + brand.name;
-    if (drawer.classList.contains("open")) setDrawer(false);
+    const sec = document.getElementById(target);
+    document.title = ((sec && sec.dataset.title) || "") + " | " + brand.name;
+    if (drawer && drawer.classList.contains("open")) setDrawer(false);
   };
   if (navHandler) window.removeEventListener("hashchange", navHandler);
   navHandler = show; window.addEventListener("hashchange", show); show();
 }
 
-const STUDENT_NAV = [["s-home","الرئيسية"],["s-lectures","المحاضرات"],["s-exams","الامتحانات"],["s-homework","الواجبات"],["s-library","المكتبة الأدبية"],["s-results","درجاتي ونتائجي"],["s-certs","شهاداتي"],["s-notifs","الإشعارات"],["s-schedule","المواعيد"],["s-profile","الملف الشخصي"],["s-contact","التواصل مع الإدارة"]];
-const ADMIN_NAV = [["a-dashboard","الإحصائيات"],["a-students","إدارة الطلاب"],["a-content","المحاضرات والملفات"],["a-homework","الواجبات"],["a-exams","الامتحانات وبنك الأسئلة"],["a-library","المكتبة الأدبية"],["a-notifs","الإشعارات"],["a-results","النتائج"],["a-rewards","الإنجازات والشهادات والترتيب"],["a-messages","الرسائل وبيانات التواصل"],["a-admins","إدارة الأدمن"]];
+const STUDENT_NAV = [["s-home","الرئيسية"],["s-lectures","المحاضرات"],["s-exams","الامتحانات"],["s-homework","الواجبات"],["s-library","المكتبة الأدبية"],["s-stories","قصص"],["s-results","درجاتي ونتائجي"],["s-certs","شهاداتي"],["s-notifs","الإشعارات"],["s-schedule","المواعيد"],["s-profile","الملف الشخصي"],["s-contact","التواصل مع الإدارة"]];
+const ADMIN_NAV = [["a-dashboard","الإحصائيات"],["a-students","إدارة الطلاب"],["a-content","المحاضرات والملفات"],["a-homework","الواجبات"],["a-exams","الامتحانات وبنك الأسئلة"],["a-library","المكتبة الأدبية"],["a-stories","القصص"],["a-notifs","الإشعارات"],["a-results","النتائج"],["a-rewards","الإنجازات والشهادات والترتيب"],["a-messages","الرسائل وبيانات التواصل"],["a-admins","إدارة الأدمن"]];
 
 // ---------- validation ----------
 function fieldError(input, msg) {
@@ -111,7 +148,7 @@ if (!isConfigured()) {
 // الواجهة تعمل فورًا، وFirebase يُحمَّل بعدها.
 if (page === "home") initGuestUI(null);
 if (page === "admin") initAdminLogin(null);
-if (isConfigured()) boot().catch(e => { console.error(e); notice(globalNotice, "تعذر تحميل Firebase. تأكد من الإنترنت ومن إعدادات firebase-config.js."); });
+if (isConfigured()) boot().catch(e => { console.error(e); if (readyResolve) readyResolve(null); notice(globalNotice, "تعذر تحميل Firebase. تأكد من الإنترنت ومن إعدادات firebase-config.js."); });
 
 async function boot() {
   const V = "10.12.0", base = `https://www.gstatic.com/firebasejs/${V}/`;
@@ -120,13 +157,16 @@ async function boot() {
   ]);
   const app = initializeApp(firebaseConfig), auth = A.getAuth(app), db = F.getFirestore(app);
   auth.languageCode = "ar";
-  fbRef = { A, F, auth, db, appMod: { initializeApp, deleteApp: (await import(base + "firebase-app.js")).deleteApp } };
-  A.onAuthStateChanged(auth, user => page === "home" ? renderStudentState(fbRef, user) : renderAdminState(fbRef, user));
-  $("#logoutBtn").addEventListener("click", () => A.signOut(auth));
+  const appMod = await import(base + "firebase-app.js");
+  fbRef = { A, F, auth, db, appMod: { initializeApp, getApps: appMod.getApps, deleteApp: appMod.deleteApp } };
+  if (readyResolve) readyResolve(fbRef);
+  A.onAuthStateChanged(auth, user => {
+    if (page === "home") renderStudentState(fbRef, user).catch(onFatal);
+    else renderAdminState(fbRef, user).catch(onFatal);
+  });
+  const logout = $("#logoutBtn");
+  if (logout) logout.addEventListener("click", () => A.signOut(auth));
 }
-
-let fbRef = null;
-const getFb = () => fbRef;
 
 // ---------- guest (login / register) ----------
 function initGuestUI() {
@@ -144,16 +184,23 @@ function initGuestUI() {
     const em = $("#l-email"), pw = $("#l-pass");
     const ok = [fieldError(em, emailOk(em.value.trim()) ? "" : "اكتب بريدًا إلكترونيًا صحيحًا."), fieldError(pw, pw.value ? "" : "اكتب كلمة المرور.")];
     if (ok.includes(false)) return (ok[0] ? pw : em).focus();
-    const fb = getFb(); if (!fb) return notice(an, "Firebase لم يتحمّل بعد. انتظر ثانية وحاول مرة أخرى.");
-    const btn = e.submitter; btn.disabled = true;
-    try { await fb.A.signInWithEmailAndPassword(fb.auth, em.value.trim(), pw.value); }
-    catch (err) { notice(an, errMsg(err)); } finally { btn.disabled = false; }
+    const btn = e.submitter || $("#loginForm button[type=submit]");
+    if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = "جارٍ الدخول..."; }
+    notice(an, "جارٍ التحقق من البيانات...", "success");
+    try {
+      const fb = await whenReady();
+      if (!fb) throw { code: "auth/network-request-failed" };
+      await fb.A.signInWithEmailAndPassword(fb.auth, em.value.trim(), pw.value);
+      notice(an, "تم الدخول. جارٍ تجهيز حسابك...", "success");
+    }
+    catch (err) { notice(an, errMsg(err)); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label || "دخول"; } }
   });
 
   $("#forgotBtn").addEventListener("click", async () => {
     const em = $("#l-email");
     if (!fieldError(em, emailOk(em.value.trim()) ? "" : "اكتب بريدك أولًا ثم اضغط «نسيت كلمة المرور».")) return em.focus();
-    const fb = getFb(); if (!fb) return notice(an, "Firebase لم يتحمّل بعد. انتظر ثانية وحاول مرة أخرى.");
+    const fb = await whenReady(); if (!fb) return notice(an, "تعذر الاتصال. تأكد من الإنترنت وأعد تحميل الصفحة.");
     try { await fb.A.sendPasswordResetEmail(fb.auth, em.value.trim()); }
     catch (err) { if (err.code === "auth/network-request-failed") return notice(an, errMsg(err)); }
     notice(an, "إذا كان هذا البريد مسجلًا، ستصلك رسالة لاستعادة كلمة المرور.", "success");
@@ -162,9 +209,11 @@ function initGuestUI() {
   $("#registerForm").addEventListener("submit", async e => {
     e.preventDefault(); notice(an, "");
     const v = validateRegister(e.target); if (!v) return;
-    const fb = getFb(); if (!fb) return notice(an, "Firebase لم يتحمّل بعد. انتظر ثانية وحاول مرة أخرى.");
-    const btn = e.submitter; btn.disabled = true;
+    const btn = e.submitter || $("#registerForm button[type=submit]");
+    if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = "جارٍ إنشاء الحساب..."; }
     try {
+      const fb = await whenReady();
+      if (!fb) throw { code: "auth/network-request-failed" };
       const cred = await fb.A.createUserWithEmailAndPassword(fb.auth, v.email, v.pass);
       await fb.A.updateProfile(cred.user, { displayName: v.name });
       // الدور والصلاحيات تُفرض من Security Rules في المرحلة 2، لا من هنا.
@@ -173,53 +222,157 @@ function initGuestUI() {
         grade: v.grade, role: "student", status: "active", createdAt: fb.F.serverTimestamp()
       });
       await fb.A.sendEmailVerification(cred.user);
-    } catch (err) { notice(an, errMsg(err)); } finally { btn.disabled = false; }
+      notice(an, "تم إنشاء الحساب. افتح رسالة التأكيد في بريدك ثم ارجع واضغط «أكدت بريدي».", "success");
+    } catch (err) { notice(an, errMsg(err)); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label || "إنشاء الحساب"; } }
   });
 }
 
 // ---------- student state ----------
+const VIEW_IDS = ["guestView", "verifyView", "studentView", "sessionView", "profileFixView"];
+const initedStudents = new Set();
+
+function showView(id) {
+  VIEW_IDS.forEach(x => { const el = document.getElementById(x); if (el) el.hidden = x !== id; });
+}
+function ensureView(id, html) {
+  let v = document.getElementById(id);
+  if (v) return v;
+  v = document.createElement("section");
+  v.id = id; v.className = "card auth"; v.hidden = true; v.innerHTML = html;
+  const anchor = document.getElementById("guestView");
+  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(v, anchor.nextSibling);
+  else (document.querySelector("main") || document.body).append(v);
+  return v;
+}
+// رسالة "مش عارفين نقرأ حسابك" — من غير ما نطلّع الطالب بره حسابه
+function showSessionCheck(message, onRetry) {
+  const v = ensureView("sessionView",
+    '<h2>جارٍ التحقق من حسابك</h2><p class="muted" id="sessionMsg"></p>' +
+    '<div class="actions"><button class="btn" type="button" id="sessionRetry">إعادة المحاولة</button>' +
+    '<button class="btn ghost" type="button" id="sessionLogout">تسجيل الخروج</button></div>');
+  v.querySelector("#sessionMsg").textContent = message;
+  v.querySelector("#sessionRetry").onclick = onRetry;
+  v.querySelector("#sessionLogout").onclick = async () => {
+    const fb = getFb(); if (fb) await fb.A.signOut(fb.auth); else location.reload();
+  };
+  showView("sessionView");
+}
+// الحساب موجود في Firebase بس ملفه ناقص: نكمّله بدل ما نقوله "الحساب اتحذف"
+function showProfileFix(fb, user) {
+  const v = ensureView("profileFixView",
+    '<h2>أكمل بيانات حسابك</h2>' +
+    '<p class="muted">الحساب مسجّل، لكن ملفك الدراسي ناقص على السيرفر. اكتب بياناتك مرة واحدة ونكمّل عادي.</p>' +
+    '<div id="fxNotice" class="notice" role="status"></div>' +
+    '<form id="fixForm" novalidate>' +
+    '<div class="field"><label for="fx-name">الاسم بالكامل</label><input id="fx-name" required><div class="err" id="fx-name-err"></div></div>' +
+    '<div class="field"><label for="fx-phone">رقم هاتف الطالب</label><input id="fx-phone" type="tel" dir="ltr" placeholder="01XXXXXXXXX" required><div class="err" id="fx-phone-err"></div></div>' +
+    '<div class="field"><label for="fx-parent">رقم هاتف ولي الأمر</label><input id="fx-parent" type="tel" dir="ltr" placeholder="01XXXXXXXXX" required><div class="err" id="fx-parent-err"></div></div>' +
+    '<div class="field"><label for="fx-grade">الصف الدراسي</label><select id="fx-grade" required><option value="">اختر الصف</option>' +
+    Object.keys(GRADES).map(k => '<option value="' + k + '">' + GRADES[k] + '</option>').join("") +
+    '</select><div class="err" id="fx-grade-err"></div></div>' +
+    '<button class="btn" type="submit">حفظ ومتابعة</button></form>');
+  const form = v.querySelector("#fixForm"), n = v.querySelector("#fx-name"), ph = v.querySelector("#fx-phone"),
+        pa = v.querySelector("#fx-parent"), g = v.querySelector("#fx-grade"), note = v.querySelector("#fxNotice");
+  if (!n.value) n.value = user.displayName || "";
+  form.onsubmit = async e => {
+    e.preventDefault(); notice(note, "");
+    const ok = [
+      fieldError(n, n.value.trim().split(/\s+/).filter(Boolean).length >= 3 ? "" : "اكتب الاسم الثلاثي على الأقل."),
+      fieldError(ph, phoneOk(ph.value) ? "" : "اكتب رقم هاتف مصري صحيحًا من 11 رقمًا."),
+      fieldError(pa, phoneOk(pa.value) ? "" : "اكتب رقم ولي الأمر صحيحًا من 11 رقمًا."),
+      fieldError(g, GRADES[g.value] ? "" : "اختر الصف الدراسي.")
+    ];
+    if (ok.includes(false)) return;
+    const btn = e.submitter || form.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    try {
+      await fb.F.setDoc(fb.F.doc(fb.db, "users", user.uid), {
+        fullName: n.value.trim(), email: user.email || "",
+        studentPhone: ph.value.replace(/\D/g, ""), parentPhone: pa.value.replace(/\D/g, ""),
+        grade: g.value, role: "student", status: "active", createdAt: fb.F.serverTimestamp()
+      });
+      notice(note, "تم الحفظ. جارٍ فتح حسابك...", "success");
+      await renderStudentState(fb, user);
+    } catch (err) { notice(note, errMsg(err)); }
+    finally { if (btn) btn.disabled = false; }
+  };
+  showView("profileFixView");
+}
+
 async function renderStudentState(fb, user) {
-  const show = id => ["guestView","verifyView","studentView"].forEach(x => $("#" + x).hidden = x !== id);
-  $("#logoutBtn").hidden = !user; menuBtn.hidden = !(user && user.emailVerified);
-  $("#teacherLink").hidden = true;
-  if (!user) return show("guestView");
+  const logoutBtn = $("#logoutBtn"), menu = $("#menuBtn"), teacher = $("#teacherLink");
+  if (logoutBtn) logoutBtn.hidden = !user;
+  if (menu) menu.hidden = !(user && user.emailVerified);
+  if (teacher) teacher.hidden = true;
+  if (!user) { showView("guestView"); return; }
+
   // حساب أدمن فعّال: لا نسجّل خروجه، نعرض له رابط دخول المعلم فقط
   try {
     const as = await fb.F.getDoc(fb.F.doc(fb.db, "admins", user.uid));
-    if (as.exists() && as.data().active === true) { show("guestView"); menuBtn.hidden = true; $("#auth").hidden = true; $("#teacherLink").hidden = false; return; }
-  } catch {}
-  $("#auth").hidden = false;
+    if (as.exists() && as.data().active === true) {
+      showView("guestView");
+      if (menu) menu.hidden = true;
+      const box = $("#auth"); if (box) box.hidden = true;
+      if (teacher) teacher.hidden = false;
+      return;
+    }
+  } catch (e) { console.warn("تعذر قراءة صلاحية الأدمن", e); }
+  const authBox = $("#auth"); if (authBox) authBox.hidden = false;
+
   if (!user.emailVerified) {
-    show("verifyView"); $("#verifyEmail").textContent = user.email;
-    $("#resendBtn").onclick = async () => { try { await fb.A.sendEmailVerification(user); notice(globalNotice, "تم إرسال الرسالة مرة أخرى.", "success"); } catch (e) { notice(globalNotice, errMsg(e)); } };
-    $("#verifiedBtn").onclick = async () => { await user.reload(); try { await fb.auth.currentUser.getIdToken(true); } catch {} if (fb.auth.currentUser.emailVerified) renderStudentState(fb, fb.auth.currentUser); else notice(globalNotice, "لم يتم تأكيد البريد بعد."); };
+    showView("verifyView");
+    const ve = $("#verifyEmail"); if (ve) ve.textContent = user.email;
+    const rs = $("#resendBtn"), vb = $("#verifiedBtn");
+    if (rs) rs.onclick = async () => { try { await fb.A.sendEmailVerification(user); notice(globalNotice, "تم إرسال الرسالة مرة أخرى.", "success"); } catch (e) { notice(globalNotice, errMsg(e)); } };
+    if (vb) vb.onclick = async () => {
+      try { await user.reload(); } catch (e) { return notice(globalNotice, errMsg(e)); }
+      try { await fb.auth.currentUser.getIdToken(true); } catch (e) { /* لو فيه مشكلة القواعد هتقولها */ }
+      if (fb.auth.currentUser.emailVerified) renderStudentState(fb, fb.auth.currentUser);
+      else notice(globalNotice, "لم يتم تأكيد البريد بعد.");
+    };
     return;
   }
-  // تحديث التوكن عشان القواعد تشوف email_verified الجديد
-  try { await user.getIdToken(true); } catch {}
-  show("studentView");
-  let data = {};
-  try { const s = await fb.F.getDoc(fb.F.doc(fb.db, "users", user.uid)); data = s.exists() ? s.data() : {}; }
-  catch (e) { notice(globalNotice, errMsg(e)); }
-  if (data.status !== "active") {
+
+  // ملف الطالب: أي خطأ في القراءة مش معناه إن الحساب محذوف
+  let data = null;
+  try {
+    const s = await fb.F.getDoc(fb.F.doc(fb.db, "users", user.uid));
+    data = s.exists() ? s.data() : null;
+  } catch (e) {
+    console.error("تعذر قراءة ملف الطالب", e);
+    return showSessionCheck("تعذر الوصول لبيانات حسابك دلوقتي. ده اتصال أو صلاحيات، وحسابك زي ما هو. جرّب تاني.", () => renderStudentState(fb, user));
+  }
+  if (!data) return showProfileFix(fb, user);
+  if (data.status === "suspended" || data.status === "deleted" || data.status === "blocked") {
     await fb.A.signOut(fb.auth);
-    return notice(globalNotice, data.status === "suspended" ? "هذا الحساب موقوف. تواصل مع الإدارة." : "هذا الحساب غير موجود أو تم حذفه.");
+    return notice(globalNotice, data.status === "suspended" ? "هذا الحساب موقوف. تواصل مع الإدارة." : "هذا الحساب محذوف. تواصل مع الإدارة.");
   }
   fb.F.updateDoc(fb.F.doc(fb.db, "users", user.uid), { lastLoginAt: fb.F.serverTimestamp() }).catch(() => {});
+
   const name = data.fullName || user.displayName || "";
-  $("#homeTitle").textContent = name ? `أهلًا ${name.split(" ")[0]}` : "أهلًا";
-  $("#homeGrade").textContent = GRADES[data.grade] || "";
-  const dl = $("#profData"); dl.innerHTML = "";
-  [["الاسم", name], ["البريد الإلكتروني", user.email], ["هاتف الطالب", data.studentPhone], ["هاتف ولي الأمر", data.parentPhone], ["الصف", GRADES[data.grade]]].forEach(([k, v]) => {
-    const dt = document.createElement("dt"), dd = document.createElement("dd");
-    dt.textContent = k; dt.style.fontWeight = "700"; dd.textContent = v || "—"; dd.style.marginInlineStart = "0"; dd.style.marginBottom = ".6rem";
-    dl.append(dt, dd);
-  });
-  bindProfile(fb, user, data);
-  initStudentContent(fb, user, data, helpers);
-  initStudentExtras(fb, user, data, helpers);
-  initStudentExams(fb, user, data, helpers);
+  const ht = $("#homeTitle"); if (ht) ht.textContent = name ? `أهلًا ${name.split(" ")[0]}` : "أهلًا";
+  const hg = $("#homeGrade"); if (hg) hg.textContent = GRADES[data.grade] || "";
+  const dl = $("#profData");
+  if (dl) {
+    dl.innerHTML = "";
+    [["الاسم", name], ["البريد الإلكتروني", user.email], ["هاتف الطالب", data.studentPhone], ["هاتف ولي الأمر", data.parentPhone], ["الصف", GRADES[data.grade]]].forEach(([k, v]) => {
+      const dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = k; dt.style.fontWeight = "700"; dd.textContent = v || "—"; dd.style.marginInlineStart = "0"; dd.style.marginBottom = ".6rem";
+      dl.append(dt, dd);
+    });
+  }
+  showView("studentView");
   buildNav(STUDENT_NAV, $("#studentView"));
+  // لوحات الأقسام تتظبط مرة واحدة لكل حساب، عشان مستمعين الأزرار ما يتكرروش مع كل تحديث للتوكن
+  if (!initedStudents.has(user.uid)) {
+    initedStudents.add(user.uid);
+    const safe = (label, fn) => { try { fn(); } catch (e) { console.error(label, e); } };
+    safe("bindProfile", () => bindProfile(fb, user, data));
+    safe("content", () => initStudentContent(fb, user, data, helpers));
+    safe("extras", () => initStudentExtras(fb, user, data, helpers));
+    safe("exams", () => initStudentExams(fb, user, data, helpers));
+  }
 }
 
 function bindProfile(fb, user, data) {
@@ -257,8 +410,15 @@ function initAdminLogin() {
     const em = $("#l-email"), pw = $("#l-pass");
     const ok = [fieldError(em, emailOk(em.value.trim()) ? "" : "اكتب بريدًا إلكترونيًا صحيحًا."), fieldError(pw, pw.value ? "" : "اكتب كلمة المرور.")];
     if (ok.includes(false)) return;
-    const fb = getFb(); if (!fb) return notice(an, "Firebase لم يتحمّل بعد. انتظر ثانية وحاول مرة أخرى.");
-    try { await fb.A.signInWithEmailAndPassword(fb.auth, em.value.trim(), pw.value); } catch (err) { notice(an, errMsg(err)); }
+    const btn = e.submitter || $("#loginForm button[type=submit]");
+    if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = "جارٍ الدخول..."; }
+    notice(an, "جارٍ التحقق من البيانات...", "success");
+    try {
+      const fb = await whenReady();
+      if (!fb) throw { code: "auth/network-request-failed" };
+      await fb.A.signInWithEmailAndPassword(fb.auth, em.value.trim(), pw.value);
+    } catch (err) { notice(an, errMsg(err)); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label || "دخول"; } }
   });
 }
 const helpers = { $, $$, notice, fieldError, errMsg, logActivity, GRADES, phoneOk };
@@ -268,46 +428,79 @@ async function logActivity(fb, action, target = "") {
   try { await fb.F.addDoc(fb.F.collection(fb.db, "activity"), { actorUid: fb.auth.currentUser.uid, action, target, at: fb.F.serverTimestamp() }); } catch (e) { console.error(e); }
 }
 
+const initedAdmins = new Set();
+
 async function renderAdminState(fb, user) {
-  const login = $("#adminLogin"), view = $("#adminView");
-  $("#logoutBtn").hidden = !user;
-  if (!user) { login.hidden = false; view.hidden = true; menuBtn.hidden = true; $("#siteLink").hidden = true; return; }
+  const login = $("#adminLogin"), view = $("#adminView"), lo = $("#logoutBtn"), menu = $("#menuBtn"), site = $("#siteLink");
+  if (lo) lo.hidden = !user;
+  if (!user) {
+    if (login) login.hidden = false;
+    if (view) view.hidden = true;
+    if (menu) menu.hidden = true;
+    if (site) site.hidden = true;
+    return;
+  }
   // الصلاحية الحقيقية تفرضها Firestore Rules. هذه القراءة تحدد ما يظهر فقط.
-  let adm = null;
-  try { const s = await fb.F.getDoc(fb.F.doc(fb.db, "admins", user.uid)); adm = s.exists() ? s.data() : null; } catch {}
+  let adm = null, readErr = null;
+  try { const s = await fb.F.getDoc(fb.F.doc(fb.db, "admins", user.uid)); adm = s.exists() ? s.data() : null; }
+  catch (e) { readErr = e; }
+  if (readErr) {
+    console.error("تعذر قراءة صلاحية الأدمن", readErr);
+    if (login) login.hidden = true;
+    if (view) view.hidden = true;
+    return showSessionCheck("تعذر الوصول لبيانات صلاحيتك دلوقتي. جرّب تاني من غير ما تسجّل خروج.", () => renderAdminState(fb, user));
+  }
   if (!adm || adm.active !== true) {
     await fb.A.signOut(fb.auth);
     return notice($("#authNotice"), "هذا الحساب ليس لديه صلاحية الأدمن.");
   }
   const isOwner = adm.role === "owner";
-  login.hidden = true; view.hidden = false; menuBtn.hidden = false;
-  $("#siteLink").hidden = false;
+  if (login) login.hidden = true;
+  if (view) view.hidden = false;
+  if (menu) menu.hidden = false;
+  if (site) site.hidden = false;
   const hasP = k => isOwner || !!(adm.perms && adm.perms[k]);
-  await loadStats(fb, hasP("students"), hasP("content"), hasP("homework"), hasP("exams") || hasP("results"));
   const items = ADMIN_NAV.filter(([id]) => id !== "a-admins" || isOwner);
+  // القائمة الأول: لو قسم وقع، باقي الأقسام تفضل شغالة
   buildNav(items, view);
-  initAdminContent(fb, adm, helpers);
-  initAdminExams(fb, { exams: hasP("exams"), results: hasP("results") }, helpers);
-  initAdminExtras(fb, { library: hasP("library"), notifs: hasP("notifs"), results: hasP("results"), students: hasP("students") }, helpers);
-  initStudentsPanel(fb, isOwner || !!(adm.perms && adm.perms.students));
-  if (isOwner) initAdminsPanel(fb);
-  else { $("#adminsNotOwner").hidden = false; }
+  const safe = (label, fn) => { try { fn(); } catch (e) { console.error(label, e); } };
+  safe("stats", () => { loadStats(fb, hasP("students"), hasP("content"), hasP("homework"), hasP("exams") || hasP("results")).catch(e => console.error(e)); });
+  if (!initedAdmins.has(user.uid)) {
+    initedAdmins.add(user.uid);
+    safe("content", () => initAdminContent(fb, adm, helpers));
+    safe("exams", () => initAdminExams(fb, { exams: hasP("exams"), results: hasP("results") }, helpers));
+    safe("extras", () => initAdminExtras(fb, { library: hasP("library"), notifs: hasP("notifs"), results: hasP("results"), students: hasP("students") }, helpers));
+    safe("students", () => initStudentsPanel(fb, isOwner || !!(adm.perms && adm.perms.students)));
+    if (isOwner) safe("admins", () => initAdminsPanel(fb));
+    else { const nb = $("#adminsNotOwner"); if (nb) nb.hidden = false; }
+  }
 }
 
 async function loadStats(fb, canStudents, canContent, canHw, canEx) {
-  const { F, db } = fb, cc = n => (({ lectures: canContent, homework: canHw, exams: canEx })[n] ? F.getCountFromServer(F.collection(db, n)).then(r => r.data().count) : null), c = (...w) => F.getCountFromServer(F.query(F.collection(db, "users"), ...w)).then(r => r.data().count);
-  const vals = [
-    ["إجمالي الطلاب", (canStudents ? c(F.where("role", "==", "student")) : null)],
-    ["الطلاب النشطون", (canStudents ? c(F.where("role", "==", "student"), F.where("status", "==", "active")) : null)],
-    ["الحسابات الموقوفة", (canStudents ? c(F.where("role", "==", "student"), F.where("status", "==", "suspended")) : null)],
-    ["عدد المحاضرات", cc("lectures")], ["عدد الامتحانات", cc("exams")], ["عدد الواجبات", cc("homework")], ["متوسط درجات الطلاب", null]
+  const { F, db } = fb, grid = $("#statsGrid");
+  if (!grid) return;
+  const c = (...w) => F.getCountFromServer(F.query(F.collection(db, "users"), ...w));
+  const cc = n => F.getCountFromServer(F.collection(db, n));
+  const jobs = [
+    ["إجمالي الطلاب", canStudents ? () => c(F.where("role", "==", "student")) : null],
+    ["الطلاب النشطون", canStudents ? () => c(F.where("role", "==", "student"), F.where("status", "==", "active")) : null],
+    ["الحسابات الموقوفة", canStudents ? () => c(F.where("role", "==", "student"), F.where("status", "==", "suspended")) : null],
+    ["عدد المحاضرات", canContent ? () => cc("lectures") : null],
+    ["عدد الامتحانات", canEx ? () => cc("exams") : null],
+    ["عدد الواجبات", canHw ? () => cc("homework") : null],
+    ["متوسط درجات الطلاب", null]
   ];
-  const grid = $("#statsGrid"); grid.innerHTML = "";
-  for (const [t, p] of vals) {
-    let v = "—"; if (p) { try { v = String(await p); } catch { v = "تعذر التحميل"; } }
+  // كل الأرقام بتتجاب مع بعض بالتوازي بدل ما تستنى واحد ورا التاني
+  const values = await Promise.all(jobs.map(async ([title, run]) => {
+    if (!run) return [title, "—"];
+    try { return [title, String((await run()).data().count)]; }
+    catch (e) { console.error("stat", title, e); return [title, "تعذر التحميل"]; }
+  }));
+  grid.innerHTML = "";
+  values.forEach(([t, v]) => {
     const a = document.createElement("article"), h = document.createElement("h2"), d = document.createElement("div");
     a.className = "card"; h.textContent = t; h.style.fontSize = "1rem"; d.className = "stat"; d.textContent = v; a.append(h, d); grid.append(a);
-  }
+  });
 }
 
 function initAdminsPanel(fb) {
@@ -435,3 +628,21 @@ function initStudentsPanel(fb, allowed) {
 }
 
 
+
+// ---------- حالة الاتصال: التطبيق شغال من الكاش، والبيانات بتحتاج نت ----------
+(function () {
+  const el = document.getElementById("globalNotice");
+  if (!el) return;
+  const OFFLINE_TEXT = "مفيش إنترنت دلوقتي. التطبيق فاتح من الكاش، وأي بيانات جديدة هتظهر لما النت يرجع.";
+  function paint() {
+    if (navigator.onLine) {
+      if (el.dataset.offline === "1") { el.dataset.offline = "0"; notice(el, "", ""); }
+      return;
+    }
+    el.dataset.offline = "1";
+    notice(el, OFFLINE_TEXT, "info");
+  }
+  window.addEventListener("offline", paint);
+  window.addEventListener("online", paint);
+  if (!navigator.onLine) paint();
+})();
