@@ -14,11 +14,13 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"EducationalOrganization","name":"كنوز اللغة العربية للأستاذ محمد عبد القادر","inLanguage":"ar"}</script>
 <link rel="icon" href="assets/logo.png" type="image/png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#1d4ed8">
+<meta name="theme-color" content="#16344f">
 <link rel="apple-touch-icon" href="icon-512.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="كنوز">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="application-name" content="كنوز">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&display=swap">
@@ -173,6 +175,16 @@
         <button class="btn ghost" type="button" id="lbClose">إغلاق</button>
       </dialog>
     </section>
+    <section class="sect" id="s-stories" data-title="قصص" hidden aria-labelledby="stH">
+      <h1 id="stH">قصص</h1>
+      <div id="storyList" class="grid"><p class="empty">جاري التحميل...</p></div>
+      <dialog id="storyDialog" aria-labelledby="storyTitleD">
+        <h2 id="storyTitleD"></h2>
+        <p id="storyBodyD" style="white-space:pre-wrap"></p>
+        <a id="storyLink" class="btn" href="#" target="_blank" rel="noopener noreferrer" hidden>فتح الرابط</a>
+        <button class="btn ghost" type="button" id="storyClose">إغلاق</button>
+      </dialog>
+    </section>
     <section class="sect" id="s-results" data-title="درجاتي ونتائجي" hidden aria-labelledby="srH">
       <h1 id="srH">درجاتي ونتائجي</h1>
       <div id="rankBox" class="card"></div>
@@ -308,5 +320,67 @@ setTimeout(function () {
 })();
 </script>
 <script type="module" src="script.js"></script>
+<div id="installBar" class="installbar" role="region" aria-label="تثبيت التطبيق" hidden>
+  <p class="installbar-text" id="installText"></p>
+  <div class="installbar-actions">
+    <button type="button" class="btn" id="installGo" hidden>ثبّت التطبيق</button>
+    <button type="button" class="btn ghost" id="installClose">مش دلوقتي</button>
+  </div>
+</div>
+<script>
+(function () {
+  var bar = document.getElementById("installBar");
+  var text = document.getElementById("installText");
+  var go = document.getElementById("installGo");
+  var close = document.getElementById("installClose");
+  var HIDE_KEY = "knouz-install-hint";
+  var deferred = null;
+  var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  function dismissed() { try { return localStorage.getItem(HIDE_KEY) === "1"; } catch (e) { return false; } }
+  function hideBar() { if (bar) { bar.hidden = true; document.body.classList.remove("has-installbar"); } }
+  function showBar(msg, canPrompt) {
+    if (!bar || !text) return;
+    text.textContent = msg;
+    if (go) go.hidden = !canPrompt;
+    bar.hidden = false;
+    document.body.classList.add("has-installbar");
+  }
+  if (close) close.addEventListener("click", function () {
+    hideBar();
+    try { localStorage.setItem(HIDE_KEY, "1"); } catch (e) {}
+  });
+  if (go) go.addEventListener("click", function () {
+    if (!deferred) return;
+    var p = deferred;
+    deferred = null;
+    hideBar();
+    try { p.prompt(); p.userChoice && p.userChoice.catch(function () {}); } catch (e) {}
+  });
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    deferred = e;
+    if (!standalone && !dismissed()) {
+      showBar("ثبّت كنوز على شاشتك: بيفتح على طول زي التطبيقات، من غير شريط العنوان، وشغال من غير نت.", true);
+    }
+  });
+  window.addEventListener("appinstalled", function () {
+    hideBar();
+    try { localStorage.setItem(HIDE_KEY, "1"); } catch (e) {}
+  });
+  if (!standalone && !dismissed()) {
+    var ua = navigator.userAgent || "";
+    var iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var iosSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+    if (iOS && iosSafari) {
+      showBar("عشان تثبّت كنوز على الآيفون: دوس على زر المشاركة (المربع اللي فوقه سهم) وبعدين اختار «إضافة إلى الشاشة الرئيسية».", false);
+    }
+  }
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(function () {});
+    });
+  }
+})();
+</script>
 </body>
 </html>
