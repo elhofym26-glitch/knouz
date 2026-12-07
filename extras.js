@@ -8,6 +8,29 @@ const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag)
 const fmt = ts => ts && ts.toDate ? ts.toDate().toLocaleString("ar-EG") : "";
 const safeUrl = u => { try { const x = new URL(u); return x.protocol === "https:" ? x.href : ""; } catch { return ""; } };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// معاينة الملف جوه الكارت: صورة أو فيديو أو زرار يفتح الـ PDF، من غير ما يظهر أي رابط
+function mediaPreview(url) {
+  const u = safeUrl(url || "");
+  if (!u) return el("span", {});
+  const low = u.toLowerCase().split("?")[0];
+  const isPdf = low.endsWith(".pdf");
+  if (isPdf) return el("a", { className: "btn ghost card-media-btn", href: u, target: "_blank", rel: "noopener" }, "افتح الملف (PDF)");
+  if (/\.(mp4|webm|mov|m4v)$/.test(low) || u.includes("/video/upload/")) {
+    const v = el("video", { className: "card-media", controls: true, preload: "metadata" });
+    v.src = u; return v;
+  }
+  if (/\.(mp3|m4a|wav|ogg|aac)$/.test(low) || u.includes("/audio/")) {
+    const a = el("audio", { className: "card-media", controls: true, preload: "metadata" });
+    a.src = u; return a;
+  }
+  if (/\.(png|jpe?g|webp|gif|avif)$/.test(low) || u.includes("/image/upload/")) {
+    const img = el("img", { className: "card-media", alt: "", loading: "lazy" });
+    img.src = u; return img;
+  }
+  return el("a", { className: "btn ghost card-media-btn", href: u, target: "_blank", rel: "noopener" }, "افتح الملف");
+}
+
 const btn = (t, danger) => el("button", { type: "button", className: "btn ghost" + (danger ? " danger" : "") }, t);
 const earned = (a, s) => !!s && ({ done: s.done, passed: s.passed, avg: s.avgPct == null ? -1 : s.avgPct, perfect: s.perfect })[a.type] >= a.threshold && s.done >= 1;
 
@@ -181,9 +204,161 @@ export function initStudentExtras(fb, user, data, h) {
 }
 
 /* ================= الأدمن ================= */
+
+// =====================================================================
+// الرفع المباشر: «إضافة جديد» يفتح ملفات الموبايل، الملف يترفع على كلاوديناري،
+// والناتج بيتحفظ في قاعدة البيانات. الأدمن مش بيشوف أي رابط.
+// =====================================================================
+const UPLOAD = {
+  cloud: "wydjfqec",         // اسم الحساب على كلاوديناري (Cloud name)
+  preset: "knouz_admin",     // اسم الـ unsigned upload preset
+  folder: "knouz",
+  limits: { image: 10, raw: 10, video: 100 }   // ميجابايت، حدود الخطة المجانية
+};
+
+function uploadKind(file) {
+  const t = (file.type || "").toLowerCase();
+  if (t.startsWith("image/")) return "image";
+  if (t.startsWith("video/") || t.startsWith("audio/")) return "video";
+  return "raw";
+}
+function uploadReady() { return !!(UPLOAD.cloud && UPLOAD.preset); }
+function mb(n) { return Math.round((n / (1024 * 1024)) * 10) / 10; }
+
+function uploadToCloudinary(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    if (!uploadReady()) return reject(new Error("not-configured"));
+    const kind = uploadKind(file);
+    const ceiling = UPLOAD.limits[kind] || 10;
+    if (file.size > ceiling * 1024 * 1024) {
+      return reject(new Error("too-big:" + mb(file.size) + ":" + ceiling));
+    }
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("upload_preset", UPLOAD.preset);
+    if (UPLOAD.folder) fd.append("folder", UPLOAD.folder);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "https://api.cloudinary.com/v1_1/" + UPLOAD.cloud + "/auto/upload");
+    xhr.upload.onprogress = e => { if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100)); };
+    xhr.onload = () => {
+      let out = null;
+      try { out = JSON.parse(xhr.responseText); } catch (e) {}
+      if (xhr.status >= 200 && xhr.status < 300 && out && out.secure_url) return resolve(out);
+      reject(new Error("upload-failed:" + ((out && out.error && out.error.message) || xhr.status)));
+    };
+    xhr.onerror = () => reject(new Error("upload-failed:network"));
+    xhr.send(fd);
+  });
+}
+
+function uploadErrText(e) {
+  const m = (e && e.message) || "";
+  if (m === "not-configured") return "الرفع لسه مش متظبط. محتاج اسم حساب كلاوديناري واسم الـ preset.";
+  if (m.startsWith("too-big:")) {
+    const p = m.split(":");
+    return "الملف كبير: " + p[1] + " ميجا، والحد الأقصى " + p[2] + " ميجا للفيديوهات و10 ميجا للصور وملفات PDF. صغّر الملف وجرّب تاني.";
+  }
+  if (m.indexOf("network") > -1) return "النت قطع أثناء الرفع. جرّب تاني.";
+  if (m.indexOf("preset") > -1) return "إعدادات الرفع على كلاوديناري ناقصة (الـ preset). كلّم الإدارة.";
+  return "الرفع ما نجحش. جرّب تاني أو جرّب ملف أصغر.";
+}
+
+function initAdminUploader(fb, perms, h) {
+  const { F, db } = fb, { $, notice, errMsg } = h;
+  const openBtn = $("#upOpen"), dlg = $("#upDialog");
+  if (!openBtn || !dlg) return;
+  if (!(perms.library || perms.notifs)) return;
+  openBtn.hidden = false;
+
+  const form = $("#upForm"), fileIn = $("#up-file"), titleIn = $("#up-title"), sectIn = $("#up-sect"),
+        bodyIn = $("#up-body"), preview = $("#up-preview"), prog = $("#up-progress"), bar = $("#up-bar"),
+        note = $("#upNote"), go = $("#upGo"), cancel = $("#upCancel");
+  let chosen = null;
+
+  function resetForm() {
+    form.reset(); chosen = null; preview.innerHTML = ""; prog.hidden = true; bar.style.width = "0%"; notice(note, "");
+    go.disabled = false; go.textContent = "نشر";
+  }
+  function close() { dlg.hidden = true; openBtn.hidden = false; resetForm(); }
+  function open() { dlg.hidden = false; openBtn.hidden = true; if (!uploadReady()) notice(note, "الرفع لسه مش متظبط. محتاج اسم حساب كلاوديناري واسم الـ preset.", "info"); titleIn.focus(); }
+
+  openBtn.onclick = open;
+  cancel.onclick = close;
+  dlg.addEventListener("click", e => { if (e.target === dlg) close(); });
+
+  fileIn.onchange = () => {
+    chosen = fileIn.files && fileIn.files[0] ? fileIn.files[0] : null;
+    preview.innerHTML = ""; notice(note, "");
+    if (!chosen) return;
+    const kind = uploadKind(chosen), ceiling = UPLOAD.limits[kind] || 10;
+    const line = el("p", { className: "muted" }, chosen.name + " — " + mb(chosen.size) + " ميجا");
+    preview.append(line);
+    if (chosen.size > ceiling * 1024 * 1024) {
+      notice(note, uploadErrText(new Error("too-big:" + mb(chosen.size) + ":" + ceiling)));
+      return;
+    }
+    if (kind === "image") {
+      const img = el("img", { className: "up-thumb", alt: "" });
+      img.src = URL.createObjectURL(chosen); preview.append(img);
+    } else if (kind === "video") {
+      const v = el("video", { className: "up-thumb", controls: "" });
+      v.src = URL.createObjectURL(chosen); preview.append(v);
+    }
+  };
+
+  form.onsubmit = async e => {
+    e.preventDefault(); notice(note, "");
+    const title = titleIn.value.trim();
+    if (!title) return notice(note, "اكتب عنوان.");
+    if (!chosen) return notice(note, "اختار ملف من موبايلك الأول.");
+    if (!uploadReady()) return notice(note, uploadErrText(new Error("not-configured")));
+    go.disabled = true; go.textContent = "بيترفع..."; prog.hidden = false;
+    try {
+      const out = await uploadToCloudinary(chosen, p => { bar.style.width = p + "%"; });
+      const sect = sectIn.value, body = bodyIn.value.trim();
+      if (sect === "notifs") {
+        await F.addDoc(F.collection(db, "notifications"), { title, body: body || title, url: out.secure_url, target: "all", createdBy: fb.auth.currentUser.uid, createdAt: F.serverTimestamp() });
+      } else {
+        await F.addDoc(F.collection(db, "library"), {
+          title, category: sect === "stories" ? STORIES_CAT : ($("#up-cat") && $("#up-cat").value.trim() ? $("#up-cat").value.trim() : "عام"),
+          body, url: out.secure_url, published: true, createdAt: F.serverTimestamp()
+        });
+      }
+      notice(note, "تم النشر.", "success");
+      setTimeout(close, 900);
+    } catch (err) {
+      notice(note, uploadErrText(err));
+      go.disabled = false; go.textContent = "نشر";
+      prog.hidden = true;
+    }
+  };
+
+  // حقول «رابط» القديمة بقت رفع ملف، من غير ما يكتب أي لينك
+  [["#lb-url", "library"], ["#st-url", "stories"]].forEach(([sel, sect]) => {
+    const urlInput = $(sel); if (!urlInput) return;
+    const field = urlInput.closest(".field"); if (!field) return;
+    const label = field.querySelector("label"); if (label) label.textContent = "ملف من موبايلك (اختياري)";
+    urlInput.type = "hidden"; urlInput.removeAttribute("required");
+    const pick = el("input", { type: "file", accept: "image/*,application/pdf,video/*,audio/*", className: "file-input" });
+    const state = el("p", { className: "muted up-state" }, "");
+    pick.onchange = async () => {
+      const f = pick.files && pick.files[0]; if (!f) return;
+      if (!uploadReady()) { notice(state, uploadErrText(new Error("not-configured"))); pick.value = ""; return; }
+      notice(state, "بيترفع... " + mb(f.size) + " ميجا");
+      try {
+        const out = await uploadToCloudinary(f, p => { state.textContent = "بيترفع... " + p + "%"; });
+        urlInput.value = out.secure_url;
+        state.textContent = "تم رفع " + f.name + ". هيظهر مع الحفظ.";
+      } catch (err) { notice(state, uploadErrText(err)); pick.value = ""; }
+    };
+    field.append(pick, state);
+  });
+}
+
 export function initAdminExtras(fb, perms, h) {
   const { F, db } = fb, { $, notice, errMsg, logActivity, GRADES } = h;
   const gate = (ok, panel, noPerm, fn) => { if (ok) { $(panel).hidden = false; fn(); } else $(noPerm).hidden = false; };
+  try { initAdminUploader(fb, perms, h); } catch (e) { console.error("uploader", e); }
 
   function crud(c) {
     let editing = null, items = [];
@@ -216,21 +391,21 @@ export function initAdminExtras(fb, perms, h) {
     crud({ coll: "library", label: "محتوى المكتبة", filter: i => i.category !== STORIES_CAT, form: $("#lbForm"), cancel: $("#lbCancel"), note: $("#lbNote"), list: $("#lbAdminList"),
       getData() { const t = $("#lb-title").value.trim(), b = $("#lb-body").value.trim(), u = $("#lb-url").value.trim(), cat = $("#lb-cat").value.trim(); if (!t) return "اكتب العنوان."; if (!cat) return "اكتب اسم القسم."; if (!b && !u) return "اكتب المحتوى أو ضع رابطًا."; if (u && !safeUrl(u)) return "الرابط لازم يبدأ بـ https://"; return { title: t, category: cat, body: b, url: u, published: $("#lb-pub").checked }; },
       fill(i) { $("#lb-title").value = i.title; $("#lb-cat").value = i.category; $("#lb-body").value = i.body || ""; $("#lb-url").value = i.url || ""; $("#lb-pub").checked = !!i.published; },
-      card: i => [el("h3", {}, i.title), el("span", { className: "badge" }, i.category), " ", el("span", { className: "badge" }, i.published ? "منشور" : "مخفي")] });
+      card: i => [el("h3", {}, i.title), el("span", { className: "badge" }, i.category), " ", el("span", { className: "badge" }, i.published ? "منشور" : "مخفي"), mediaPreview(i.url)] });
   });
   // القصص (نفس مجموعة المكتبة بعلامة قسم "قصص"، فمش محتاجة قواعد جديدة)
   gate(perms.library, "#stPanel", "#stNoPerm", () => {
     crud({ coll: "library", label: "قصة", filter: i => i.category === STORIES_CAT, form: $("#stForm"), cancel: $("#stCancel"), note: $("#stNote"), list: $("#stAdminList"),
       getData() { const t = $("#st-title").value.trim(), b = $("#st-body").value.trim(), u = $("#st-url").value.trim(); if (!t) return "اكتب عنوان القصة."; if (!b && !u) return "اكتب نص القصة أو ضع رابطًا."; if (u && !safeUrl(u)) return "الرابط لازم يبدأ بـ https://"; return { title: t, category: STORIES_CAT, body: b, url: u, published: $("#st-pub").checked }; },
       fill(i) { $("#st-title").value = i.title; $("#st-body").value = i.body || ""; $("#st-url").value = i.url || ""; $("#st-pub").checked = !!i.published; },
-      card: i => [el("h3", {}, i.title), el("p", { className: "muted" }, (i.body || "").slice(0, 120)), el("span", { className: "badge" }, i.published ? "منشورة" : "مخفية")] });
+      card: i => [el("h3", {}, i.title), el("p", { className: "muted" }, (i.body || "").slice(0, 120)), el("span", { className: "badge" }, i.published ? "منشورة" : "مخفية"), mediaPreview(i.url)] });
   });
   // الإشعارات
   gate(perms.notifs, "#ntPanel", "#ntNoPerm", () => {
     crud({ coll: "notifications", label: "إشعار", form: $("#ntForm"), cancel: $("#ntCancel"), note: $("#ntNote"), list: $("#ntAdminList"),
       getData() { const t = $("#nt-title").value.trim(); if (!t) return "اكتب عنوان الإشعار."; return { title: t, body: $("#nt-body").value.trim(), target: "all", createdBy: fb.auth.currentUser.uid }; },
       fill(i) { $("#nt-title").value = i.title; $("#nt-body").value = i.body || ""; },
-      card: i => [el("h3", {}, i.title), el("p", {}, i.body || ""), el("span", { className: "badge" }, i.target === "all" ? "لكل الطلاب" : "صف: " + (GRADES[i.target] || ""))] });
+      card: i => [el("h3", {}, i.title), el("p", {}, i.body || ""), el("span", { className: "badge" }, i.target === "all" ? "لكل الطلاب" : "صف: " + (GRADES[i.target] || "")), mediaPreview(i.url)] });
   });
   // الإنجازات والشهادات والترتيب
   gate(perms.results, "#rwPanel", "#rwNoPerm", () => {
@@ -277,3 +452,5 @@ export function initAdminExtras(fb, perms, h) {
     load().catch(e => notice(note, errMsg(e)));
   });
 }
+
+export { uploadToCloudinary, UPLOAD, mediaPreview };
