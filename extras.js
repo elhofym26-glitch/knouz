@@ -1,4 +1,4 @@
-// المرحلة 6: المكتبة الأدبية، الإشعارات، الإنجازات والشهادات والترتيب، التواصل مع الإدارة.
+// المرحلة 6: القصص، الإشعارات، الإنجازات والشهادات والترتيب، التواصل مع الإدارة.
 // الإنجازات والشهادات تُحسب من نتائج الطالب الحقيقية (يرسلها exams.js). الترتيب من مجموعة leaderboard التي يكتبها الأدمن عند التصحيح.
 
 const STORIES_CAT = "قصص";
@@ -43,29 +43,6 @@ export function initStudentExtras(fb, user, data, h) {
   const grade = data.grade;
   const sorted = arr => arr.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
-  // --- المكتبة الأدبية ---
-  (async () => {
-    const box = $("#lbList"), sel = $("#lbCat");
-    let items = [];
-    const draw = () => {
-      box.innerHTML = ""; const rows = items.filter(i => !sel.value || i.category === sel.value);
-      if (!rows.length) return box.append(el("p", { className: "empty" }, "لا يوجد محتوى في هذا القسم حتى الآن."));
-      rows.forEach(i => {
-        const b = el("button", { type: "button", className: "btn" }, "قراءة"); b.onclick = () => open(i);
-        box.append(el("article", { className: "card" }, el("h3", {}, i.title), el("span", { className: "badge" }, i.category), el("p", { className: "muted" }, (i.body || "").slice(0, 120)), b));
-      });
-    };
-    const open = i => {
-      $("#lbTitleD").textContent = i.title; $("#lbBodyD").textContent = i.body || "";
-      const l = $("#lbLink"); const u = safeUrl(i.url || ""); l.hidden = !u; if (u) l.href = u;
-      $("#lbDialog").showModal();
-    };
-    $("#lbClose").onclick = () => $("#lbDialog").close(); sel.onchange = draw;
-    try {
-      const s = await F.getDocs(F.query(F.collection(db, "library"), F.where("published", "==", true)));
-      items = sorted(s.docs.map(d => ({ id: d.id, ...d.data() })).filter(i => audOk(i, grade))); [...new Set(items.map(i => i.category).filter(Boolean))].forEach(c => sel.append(el("option", { value: c }, c))); draw();
-    } catch (e) { box.innerHTML = ""; box.append(el("p", { className: "notice error" }, errMsg(e))); }
-  })();
 
   // --- القصص ---
   (async () => {
@@ -92,20 +69,84 @@ export function initStudentExtras(fb, user, data, h) {
     } catch (e) { box.innerHTML = ""; box.append(el("p", { className: "notice error" }, errMsg(e))); }
   })();
 
-  // --- الإشعارات ---
-  (async () => {
-    const box = $("#ntList"), home = $("#homeNotifs");
-    try {
-      const [a, b] = await Promise.all([
-        F.getDocs(F.query(F.collection(db, "notifications"), F.where("target", "==", "all"))),
-        F.getDocs(F.query(F.collection(db, "notifications"), F.where("target", "==", grade)))]);
-      const items = sorted([...a.docs, ...b.docs].map(d => ({ id: d.id, ...d.data() })));
+  // --- الإشعارات: بتوصل تلقائيًا أول ما الأدمن ينشر جديد (محاضرة / واجب / امتحان / قصة / إشعار) ---
+  (() => {
+    const box = $("#ntList"), home = $("#homeNotifs"), devState = $("#ntDeviceState"), devBtn = $("#ntEnable");
+    if (!box) return;
+    const seenKey = "knouz.seenNotifs";
+    const seenNow = () => { try { return new Set(JSON.parse(localStorage.getItem(seenKey) || "[]")); } catch { return new Set(); } };
+    const saveSeen = s => { try { localStorage.setItem(seenKey, JSON.stringify(Array.from(s).slice(-300))); } catch {} };
+    let items = [], known = null;
+
+    function badge(n) {
+      const a = document.querySelector('#navList a[href="#s-notifs"]');
+      if (!a) return;
+      let b = a.querySelector(".badge");
+      if (!n) { if (b) b.remove(); return; }
+      if (!b) { b = el("span", { className: "badge", style: "margin-inline-start:.4rem" }); a.append(b); }
+      b.textContent = String(n);
+    }
+    const unread = () => { const s = seenNow(); return items.filter(n => !s.has(n.id)); };
+
+    function paint() {
       box.innerHTML = "";
-      if (!items.length) { box.append(el("p", { className: "empty" }, "لا توجد إشعارات حاليًا.")); return; }
-      items.forEach(n => box.append(el("article", { className: "card" }, el("h3", {}, n.title), el("p", { style: "white-space:pre-wrap" }, n.body || ""), el("p", { className: "muted" }, fmt(n.createdAt) + (n.target === "all" ? "" : " | لصفك")))));
-      home.className = ""; home.innerHTML = "";
-      items.slice(0, 3).forEach(n => home.append(el("article", { className: "card" }, el("h3", {}, n.title), el("p", {}, (n.body || "").slice(0, 100)))));
-    } catch (e) { box.innerHTML = ""; box.append(el("p", { className: "notice error" }, errMsg(e))); }
+      const s = seenNow();
+      if (!items.length) box.append(el("p", { className: "empty" }, "لا توجد إشعارات حاليًا."));
+      items.forEach(n => box.append(el("article", { className: "card" },
+        el("h3", {}, n.title), s.has(n.id) ? "" : el("span", { className: "badge" }, "جديد"),
+        el("p", { style: "white-space:pre-wrap" }, n.body || ""),
+        el("p", { className: "muted" }, fmt(n.createdAt) + (n.target === "all" ? "" : " | لصفك")))));
+      if (home) {
+        home.className = ""; home.innerHTML = "";
+        if (!items.length) home.textContent = "لا توجد إشعارات حاليًا.";
+        items.slice(0, 3).forEach(n => home.append(el("article", { className: "card" }, el("h3", {}, n.title), el("p", {}, (n.body || "").slice(0, 100)))));
+      }
+      badge(unread().length);
+    }
+    function markSeen() { const s = seenNow(); items.forEach(n => s.add(n.id)); saveSeen(s); paint(); }
+
+    async function deviceNotify(title, body) {
+      try {
+        if (!("Notification" in window) || Notification.permission !== "granted") return;
+        const opts = { body: String(body || "").slice(0, 120), icon: "assets/logo-128.png", badge: "assets/logo-128.png", tag: "knouz-notif" };
+        const reg = navigator.serviceWorker ? await navigator.serviceWorker.getRegistration() : null;
+        if (reg && reg.showNotification) await reg.showNotification(title, opts);
+        else new Notification(title, opts);
+      } catch (e) { console.error("deviceNotify", e); }
+    }
+
+    async function load(first) {
+      try {
+        const [a, b] = await Promise.all([
+          F.getDocs(F.query(F.collection(db, "notifications"), F.where("target", "==", "all"))),
+          F.getDocs(F.query(F.collection(db, "notifications"), F.where("target", "==", grade)))]);
+        items = sorted([...a.docs, ...b.docs].map(d => ({ id: d.id, ...d.data() })));
+        if (!first && known) items.filter(n => !known.has(n.id)).slice(0, 3).forEach(n => deviceNotify(n.title, n.body || ""));
+        known = new Set(items.map(n => n.id));
+        paint();
+      } catch (e) { if (first) { box.innerHTML = ""; box.append(el("p", { className: "notice error" }, errMsg(e))); } }
+    }
+
+    if (devBtn) {
+      const syncDev = () => {
+        if (!("Notification" in window)) { devState.textContent = "المتصفح ده مش بيدعم إشعارات الجهاز. الجديد هيظهر في سجل الإشعارات هنا."; devBtn.hidden = true; return; }
+        if (Notification.permission === "granted") { devState.textContent = "إشعارات الجهاز مفعّلة: أي جديد هيوصلك تنبيه وأنت فاتح الموقع."; devBtn.hidden = true; }
+        else if (Notification.permission === "denied") { devState.textContent = "الإشعارات ممنوعة من إعدادات المتصفح. تقدر تسمح بيها من إعدادات الموقع."; devBtn.hidden = true; }
+        else { devState.textContent = "شغّل الإشعارات عشان يوصلك تنبيه أول ما ينزل جديد وأنت فاتح الموقع."; devBtn.hidden = false; }
+      };
+      syncDev();
+      devBtn.onclick = async () => {
+        try { await Notification.requestPermission(); } catch (e) {}
+        syncDev();
+        if ("Notification" in window && Notification.permission === "granted") deviceNotify("إشعارات كنوز شغالة", "من هنا هتوصلك تنبيهات الجديد.");
+      };
+    }
+
+    // الإشعارات بتتقري من جديد كل دقيقتين (والصفحة مفتوحة) عشان الجديد يوصل من غير إعادة تحميل
+    setInterval(() => { if (!document.hidden) load(false); }, 120000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) load(false); });
+    window.addEventListener("hashchange", () => { if (location.hash === "#s-notifs") markSeen(); });
+    load(true).then(() => { if (location.hash === "#s-notifs") markSeen(); });
   })();
 
   // --- الإنجازات والشهادات والترتيب ---
@@ -267,7 +308,7 @@ function uploadErrText(e) {
 }
 
 function initAdminUploader(fb, perms, h) {
-  const { F, db } = fb, { $, notice, errMsg } = h;
+  const { F, db } = fb, { $, notice, errMsg, notifyStudents } = h;
   const openBtn = $("#upOpen"), dlg = $("#upDialog");
   if (!openBtn || !dlg) return;
   if (!(perms.library || perms.notifs)) return;
@@ -323,9 +364,11 @@ function initAdminUploader(fb, perms, h) {
         await F.addDoc(F.collection(db, "notifications"), { title, body: body || title, url: out.secure_url, target: $("#up-aud").value || "all", createdBy: fb.auth.currentUser.uid, createdAt: F.serverTimestamp() });
       } else {
         await F.addDoc(F.collection(db, "library"), {
-          title, category: sect === "stories" ? STORIES_CAT : ($("#up-cat") && $("#up-cat").value.trim() ? $("#up-cat").value.trim() : "عام"),
+          title, category: STORIES_CAT,
           body, url: out.secure_url, aud: $("#up-aud").value || "all", published: true, createdAt: F.serverTimestamp()
         });
+        // القصة الجديدة توصل للطلبة المستهدفين كإشعار على طول
+        await notifyStudents(fb, { title: "قصة جديدة: " + title, body, target: $("#up-aud").value || "all", kind: "story" });
       }
       notice(note, "تم النشر.", "success");
       setTimeout(close, 900);
@@ -337,7 +380,7 @@ function initAdminUploader(fb, perms, h) {
   };
 
   // حقول «رابط» القديمة بقت رفع ملف، من غير ما يكتب أي لينك
-  [["#lb-url", "library"], ["#st-url", "stories"]].forEach(([sel, sect]) => {
+  [["#st-url", "stories"]].forEach(([sel, sect]) => {
     const urlInput = $(sel); if (!urlInput) return;
     const field = urlInput.closest(".field"); if (!field) return;
     const label = field.querySelector("label"); if (label) label.textContent = "ملف من موبايلك (اختياري)";
@@ -389,13 +432,6 @@ export function initAdminExtras(fb, perms, h) {
     load().catch(e => notice(c.note, errMsg(e)));
   }
 
-  // المكتبة
-  gate(perms.library, "#libPanel", "#libNoPerm", () => {
-    crud({ coll: "library", label: "محتوى المكتبة", filter: i => i.category !== STORIES_CAT, form: $("#lbForm"), cancel: $("#lbCancel"), note: $("#lbNote"), list: $("#lbAdminList"),
-      getData() { const t = $("#lb-title").value.trim(), b = $("#lb-body").value.trim(), u = $("#lb-url").value.trim(), cat = $("#lb-cat").value.trim(); if (!t) return "اكتب العنوان."; if (!cat) return "اكتب اسم القسم."; if (!b && !u) return "اكتب المحتوى أو ضع رابطًا."; if (u && !safeUrl(u)) return "الرابط لازم يبدأ بـ https://"; return { title: t, category: cat, body: b, url: u, aud: $("#lb-aud").value || "all", published: $("#lb-pub").checked }; },
-      fill(i) { $("#lb-title").value = i.title; $("#lb-cat").value = i.category; $("#lb-body").value = i.body || ""; $("#lb-url").value = i.url || ""; $("#lb-aud").value = i.aud || "all"; $("#lb-pub").checked = !!i.published; },
-      card: i => [el("h3", {}, i.title), el("span", { className: "badge" }, i.category), " ", el("span", { className: "badge" }, audLabel(i.aud, GRADES)), " ", el("span", { className: "badge" }, i.published ? "منشور" : "مخفي"), mediaPreview(i.url)] });
-  });
   // القصص (نفس مجموعة المكتبة بعلامة قسم "قصص"، فمش محتاجة قواعد جديدة)
   gate(perms.library, "#stPanel", "#stNoPerm", () => {
     crud({ coll: "library", label: "قصة", filter: i => i.category === STORIES_CAT, form: $("#stForm"), cancel: $("#stCancel"), note: $("#stNote"), list: $("#stAdminList"),
