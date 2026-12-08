@@ -197,17 +197,6 @@
         <button class="btn ghost" type="button" id="hwClose">إغلاق</button>
       </dialog>
     </section>
-    <section class="sect" id="s-library" data-title="المكتبة الأدبية" hidden aria-labelledby="lbH">
-      <h1 id="lbH">المكتبة الأدبية</h1>
-      <div class="card filters"><div class="field"><label for="lbCat">القسم</label><select id="lbCat"><option value="">كل الأقسام</option></select></div></div>
-      <div id="lbList" class="grid"><p class="empty">جاري التحميل...</p></div>
-      <dialog id="lbDialog" aria-labelledby="lbTitleD">
-        <h2 id="lbTitleD"></h2>
-        <p id="lbBodyD" style="white-space:pre-wrap"></p>
-        <a id="lbLink" class="btn" href="#" target="_blank" rel="noopener noreferrer" hidden>فتح الرابط</a>
-        <button class="btn ghost" type="button" id="lbClose">إغلاق</button>
-      </dialog>
-    </section>
     <section class="sect" id="s-stories" data-title="قصص" hidden aria-labelledby="stH">
       <h1 id="stH">قصص</h1>
       <div id="storyList" class="grid"><p class="empty">جاري التحميل...</p></div>
@@ -236,6 +225,11 @@
     </section>
     <section class="sect" id="s-notifs" data-title="الإشعارات" hidden aria-labelledby="ntH">
       <h1 id="ntH">الإشعارات</h1>
+      <div class="card" id="ntDevice">
+        <h2>إشعارات الموبايل</h2>
+        <p class="muted" id="ntDeviceState">شغّل الإشعارات عشان يوصلك تنبيه أول ما ينزل جديد وأنت فاتح الموقع.</p>
+        <button class="btn ghost" type="button" id="ntEnable">تشغيل إشعارات الجهاز</button>
+      </div>
       <div id="ntList" class="grid"><p class="empty">جاري التحميل...</p></div>
     </section>
     <section class="sect" id="s-schedule" data-title="المواعيد" hidden aria-labelledby="scH">
