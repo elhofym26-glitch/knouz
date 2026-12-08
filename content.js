@@ -175,11 +175,16 @@ function lecturesAdmin(fb, h, canGrant) {
     const meta = { title: title.value.trim(), description: $("#lc-desc").value.trim(), grade: $("#lc-grade").value, type, access, price, published: $("#lc-pub").checked };
     const content = { type, url: type === "note" ? "" : url.value.trim(), body };
     try {
+      const prev = editing ? items.find(x => x.id === editing) : null;
       let id = editing;
       if (id) await F.updateDoc(F.doc(db, "lectures", id), meta);
       else id = (await F.addDoc(F.collection(db, "lectures"), { ...meta, createdAt: F.serverTimestamp() })).id;
       await F.setDoc(F.doc(db, "lectureContent", id), content);
       await logActivity(fb, editing ? "تعديل محاضرة" : "إضافة محاضرة", meta.title);
+      // أول ما المحاضرة تتنشر، الطلبة المستهدفين يلاقوا إشعار (مش مع كل تعديل)
+      if (meta.published && !(prev && prev.published)) {
+        await h.notifyStudents(fb, { title: "محاضرة جديدة: " + meta.title, body: meta.description || "", target: meta.grade, kind: "lecture", refId: id });
+      }
       reset(); notice(note, "تم الحفظ.", "success"); load();
     } catch (err) { notice(note, errMsg(err)); }
   };
@@ -190,8 +195,8 @@ function homeworkAdmin(fb, h) {
   const { F, db } = fb, { $, notice, errMsg, fieldError, logActivity } = h;
   $("#hwPanel").hidden = false;
   const form = $("#hwAdminForm"), note = $("#hwAdminNotice"), list = $("#hwAdminList");
-  let editing = null;
-  const reset = () => { editing = null; form.reset(); $("#hwFormTitle").textContent = "إضافة واجب"; $("#hwCancel").hidden = true; };
+  let editing = null, wasPublished = false;
+  const reset = () => { editing = null; wasPublished = false; form.reset(); $("#hwFormTitle").textContent = "إضافة واجب"; $("#hwCancel").hidden = true; };
   $("#hwCancel").onclick = reset;
 
   async function load() {
@@ -204,7 +209,7 @@ function homeworkAdmin(fb, h) {
       const subs = el("button", { type: "button", className: "btn" }, "التسليمات");
       const del = el("button", { type: "button", className: "btn ghost danger" }, "حذف");
       edit.onclick = () => {
-        editing = w.id; $("#hwFormTitle").textContent = "تعديل الواجب"; $("#hwCancel").hidden = false;
+        editing = w.id; wasPublished = !!w.published; $("#hwFormTitle").textContent = "تعديل الواجب"; $("#hwCancel").hidden = false;
         $("#hw-title").value = w.title; $("#hw-desc").value = w.description || ""; $("#hw-grade").value = w.grade; $("#hw-url").value = w.link || ""; $("#hw-body").value = w.body || ""; $("#hw-pub").checked = !!w.published;
         $("#hw-due").value = w.dueAt ? new Date(w.dueAt.toDate().getTime() - w.dueAt.toDate().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ""; $("#hw-title").focus();
       };
@@ -244,8 +249,15 @@ function homeworkAdmin(fb, h) {
     if (ok.includes(false)) return;
     const data = { title: title.value.trim(), description: $("#hw-desc").value.trim(), grade: $("#hw-grade").value, link: link.value.trim(), body: $("#hw-body").value.trim(), published: $("#hw-pub").checked, dueAt: due ? F.Timestamp.fromDate(new Date(due)) : null };
     try {
-      if (editing) await F.updateDoc(F.doc(db, "homework", editing), data); else await F.addDoc(F.collection(db, "homework"), { ...data, createdAt: F.serverTimestamp() });
-      await logActivity(fb, editing ? "تعديل واجب" : "إضافة واجب", data.title); reset(); notice(note, "تم الحفظ.", "success"); load();
+      let id = editing;
+      if (id) await F.updateDoc(F.doc(db, "homework", id), data);
+      else id = (await F.addDoc(F.collection(db, "homework"), { ...data, createdAt: F.serverTimestamp() })).id;
+      await logActivity(fb, editing ? "تعديل واجب" : "إضافة واجب", data.title);
+      // أول ما الواجب يتنشر، الطلبة المستهدفين يلاقوا إشعار (مش مع كل تعديل)
+      if (data.published && !(editing && wasPublished)) {
+        await h.notifyStudents(fb, { title: "واجب جديد: " + data.title, body: data.description || (data.dueAt ? "آخر موعد للتسليم: " + fmtDate(data.dueAt) : ""), target: data.grade, kind: "homework", refId: id });
+      }
+      reset(); notice(note, "تم الحفظ.", "success"); load();
     } catch (err) { notice(note, errMsg(err)); }
   };
   load().catch(e => notice(note, errMsg(e)));
