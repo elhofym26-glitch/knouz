@@ -7,6 +7,9 @@ const MSG_TYPES = { inquiry: "استفسار", complaint: "شكوى", help: "ط�
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; };
 const fmt = ts => ts && ts.toDate ? ts.toDate().toLocaleString("ar-EG") : "";
 const safeUrl = u => { try { const x = new URL(u); return x.protocol === "https:" ? x.href : ""; } catch { return ""; } };
+// الجمهور: كل عنصر ليه aud = "all" أو مفتاح صف. العناصر القديمة من غير aud بتظهر لكل الطلبة.
+const audOk = (i, g) => !i.aud || i.aud === "all" || i.aud === g;
+const audLabel = (a, G) => (!a || a === "all") ? "لكل الطلبة" : "لصف: " + (G[a] || a);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // معاينة الملف جوه الكارت: صورة أو فيديو أو زرار يفتح الـ PDF، من غير ما يظهر أي رابط
@@ -60,7 +63,7 @@ export function initStudentExtras(fb, user, data, h) {
     $("#lbClose").onclick = () => $("#lbDialog").close(); sel.onchange = draw;
     try {
       const s = await F.getDocs(F.query(F.collection(db, "library"), F.where("published", "==", true)));
-      items = sorted(s.docs.map(d => ({ id: d.id, ...d.data() }))); [...new Set(items.map(i => i.category).filter(Boolean))].forEach(c => sel.append(el("option", { value: c }, c))); draw();
+      items = sorted(s.docs.map(d => ({ id: d.id, ...d.data() })).filter(i => audOk(i, grade))); [...new Set(items.map(i => i.category).filter(Boolean))].forEach(c => sel.append(el("option", { value: c }, c))); draw();
     } catch (e) { box.innerHTML = ""; box.append(el("p", { className: "notice error" }, errMsg(e))); }
   })();
 
@@ -70,7 +73,7 @@ export function initStudentExtras(fb, user, data, h) {
     if (!box) return;
     try {
       const snap = await F.getDocs(F.query(F.collection(db, "library"), F.where("published", "==", true)));
-      const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(i => i.category === STORIES_CAT)
+      const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(i => i.category === STORIES_CAT).filter(i => audOk(i, grade))
         .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       box.innerHTML = "";
       if (!rows.length) { box.append(el("p", { className: "empty" }, "لا توجد قصص منشورة حتى الآن.")); return; }
@@ -317,11 +320,11 @@ function initAdminUploader(fb, perms, h) {
       const out = await uploadToCloudinary(chosen, p => { bar.style.width = p + "%"; });
       const sect = sectIn.value, body = bodyIn.value.trim();
       if (sect === "notifs") {
-        await F.addDoc(F.collection(db, "notifications"), { title, body: body || title, url: out.secure_url, target: "all", createdBy: fb.auth.currentUser.uid, createdAt: F.serverTimestamp() });
+        await F.addDoc(F.collection(db, "notifications"), { title, body: body || title, url: out.secure_url, target: $("#up-aud").value || "all", createdBy: fb.auth.currentUser.uid, createdAt: F.serverTimestamp() });
       } else {
         await F.addDoc(F.collection(db, "library"), {
           title, category: sect === "stories" ? STORIES_CAT : ($("#up-cat") && $("#up-cat").value.trim() ? $("#up-cat").value.trim() : "عام"),
-          body, url: out.secure_url, published: true, createdAt: F.serverTimestamp()
+          body, url: out.secure_url, aud: $("#up-aud").value || "all", published: true, createdAt: F.serverTimestamp()
         });
       }
       notice(note, "تم النشر.", "success");
@@ -389,23 +392,23 @@ export function initAdminExtras(fb, perms, h) {
   // المكتبة
   gate(perms.library, "#libPanel", "#libNoPerm", () => {
     crud({ coll: "library", label: "محتوى المكتبة", filter: i => i.category !== STORIES_CAT, form: $("#lbForm"), cancel: $("#lbCancel"), note: $("#lbNote"), list: $("#lbAdminList"),
-      getData() { const t = $("#lb-title").value.trim(), b = $("#lb-body").value.trim(), u = $("#lb-url").value.trim(), cat = $("#lb-cat").value.trim(); if (!t) return "اكتب العنوان."; if (!cat) return "اكتب اسم القسم."; if (!b && !u) return "اكتب المحتوى أو ضع رابطًا."; if (u && !safeUrl(u)) return "الرابط لازم يبدأ بـ https://"; return { title: t, category: cat, body: b, url: u, published: $("#lb-pub").checked }; },
-      fill(i) { $("#lb-title").value = i.title; $("#lb-cat").value = i.category; $("#lb-body").value = i.body || ""; $("#lb-url").value = i.url || ""; $("#lb-pub").checked = !!i.published; },
-      card: i => [el("h3", {}, i.title), el("span", { className: "badge" }, i.category), " ", el("span", { className: "badge" }, i.published ? "منشور" : "مخفي"), mediaPreview(i.url)] });
+      getData() { const t = $("#lb-title").value.trim(), b = $("#lb-body").value.trim(), u = $("#lb-url").value.trim(), cat = $("#lb-cat").value.trim(); if (!t) return "اكتب العنوان."; if (!cat) return "اكتب اسم القسم."; if (!b && !u) return "اكتب المحتوى أو ضع رابطًا."; if (u && !safeUrl(u)) return "الرابط لازم يبدأ بـ https://"; return { title: t, category: cat, body: b, url: u, aud: $("#lb-aud").value || "all", published: $("#lb-pub").checked }; },
+      fill(i) { $("#lb-title").value = i.title; $("#lb-cat").value = i.category; $("#lb-body").value = i.body || ""; $("#lb-url").value = i.url || ""; $("#lb-aud").value = i.aud || "all"; $("#lb-pub").checked = !!i.published; },
+      card: i => [el("h3", {}, i.title), el("span", { className: "badge" }, i.category), " ", el("span", { className: "badge" }, audLabel(i.aud, GRADES)), " ", el("span", { className: "badge" }, i.published ? "منشور" : "مخفي"), mediaPreview(i.url)] });
   });
   // القصص (نفس مجموعة المكتبة بعلامة قسم "قصص"، فمش محتاجة قواعد جديدة)
   gate(perms.library, "#stPanel", "#stNoPerm", () => {
     crud({ coll: "library", label: "قصة", filter: i => i.category === STORIES_CAT, form: $("#stForm"), cancel: $("#stCancel"), note: $("#stNote"), list: $("#stAdminList"),
-      getData() { const t = $("#st-title").value.trim(), b = $("#st-body").value.trim(), u = $("#st-url").value.trim(); if (!t) return "اكتب عنوان القصة."; if (!b && !u) return "اكتب نص القصة أو ضع رابطًا."; if (u && !safeUrl(u)) return "الرابط لازم يبدأ بـ https://"; return { title: t, category: STORIES_CAT, body: b, url: u, published: $("#st-pub").checked }; },
-      fill(i) { $("#st-title").value = i.title; $("#st-body").value = i.body || ""; $("#st-url").value = i.url || ""; $("#st-pub").checked = !!i.published; },
-      card: i => [el("h3", {}, i.title), el("p", { className: "muted" }, (i.body || "").slice(0, 120)), el("span", { className: "badge" }, i.published ? "منشورة" : "مخفية"), mediaPreview(i.url)] });
+      getData() { const t = $("#st-title").value.trim(), b = $("#st-body").value.trim(), u = $("#st-url").value.trim(); if (!t) return "اكتب عنوان القصة."; if (!b && !u) return "اكتب نص القصة أو ضع رابطًا."; if (u && !safeUrl(u)) return "الرابط لازم يبدأ بـ https://"; return { title: t, category: STORIES_CAT, body: b, url: u, aud: $("#st-aud").value || "all", published: $("#st-pub").checked }; },
+      fill(i) { $("#st-title").value = i.title; $("#st-body").value = i.body || ""; $("#st-url").value = i.url || ""; $("#st-aud").value = i.aud || "all"; $("#st-pub").checked = !!i.published; },
+      card: i => [el("h3", {}, i.title), el("p", { className: "muted" }, (i.body || "").slice(0, 120)), el("span", { className: "badge" }, audLabel(i.aud, GRADES)), " ", el("span", { className: "badge" }, i.published ? "منشورة" : "مخفية"), mediaPreview(i.url)] });
   });
   // الإشعارات
   gate(perms.notifs, "#ntPanel", "#ntNoPerm", () => {
     crud({ coll: "notifications", label: "إشعار", form: $("#ntForm"), cancel: $("#ntCancel"), note: $("#ntNote"), list: $("#ntAdminList"),
-      getData() { const t = $("#nt-title").value.trim(); if (!t) return "اكتب عنوان الإشعار."; return { title: t, body: $("#nt-body").value.trim(), target: "all", createdBy: fb.auth.currentUser.uid }; },
-      fill(i) { $("#nt-title").value = i.title; $("#nt-body").value = i.body || ""; },
-      card: i => [el("h3", {}, i.title), el("p", {}, i.body || ""), el("span", { className: "badge" }, i.target === "all" ? "لكل الطلاب" : "صف: " + (GRADES[i.target] || "")), mediaPreview(i.url)] });
+      getData() { const t = $("#nt-title").value.trim(); if (!t) return "اكتب عنوان الإشعار."; return { title: t, body: $("#nt-body").value.trim(), target: $("#nt-aud").value || "all", createdBy: fb.auth.currentUser.uid }; },
+      fill(i) { $("#nt-title").value = i.title; $("#nt-body").value = i.body || ""; $("#nt-aud").value = i.target || "all"; },
+      card: i => [el("h3", {}, i.title), el("p", {}, i.body || ""), el("span", { className: "badge" }, audLabel(i.target, GRADES)), mediaPreview(i.url)] });
   });
   // الإنجازات والشهادات والترتيب
   gate(perms.results, "#rwPanel", "#rwNoPerm", () => {
