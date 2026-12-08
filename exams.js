@@ -68,9 +68,12 @@ export function initStudentExams(fb, user, data, h) {
     } catch (e) { listBox.innerHTML = ""; listBox.append(el("p", { className: "notice error" }, errMsg(e))); }
   }
 
+  // الأدمن يقدر يخفي الدرجة عن الطالب (showResults = false)
+  const showsResults = ex => ex.showResults !== false;
   function attemptLine(ex, a) {
     if (a.status === "in_progress" && !finished(a, ex)) return `المحاولة ${a.n}: جارية`;
-    if (a.graded) return `المحاولة ${a.n}: ${a.score} من ${a.total} - ${a.passed ? "ناجح" : "راسب"}`;
+    if (a.graded && showsResults(ex)) return `المحاولة ${a.n}: ${a.score} من ${a.total} - ${a.passed ? "ناجح" : "راسب"}`;
+    if (a.graded) return `المحاولة ${a.n}: تم التصحيح، والدرجة مش هتظهر`;
     return `المحاولة ${a.n}: تم التسليم، في انتظار التصحيح`;
   }
 
@@ -95,6 +98,7 @@ export function initStudentExams(fb, user, data, h) {
         el("span", { className: "badge" }, `${ex.durationMin} دقيقة`), " ", el("span", { className: "badge" }, `${ex.qCount} سؤال`), " ", el("span", { className: "badge" }, `${ex.total} درجة`), " ", el("span", { className: "badge" }, `المحاولات ${list.length}/${ex.attempts}`),
         el("p", { className: "muted" }, `من ${fmt(ex.startAt)} إلى ${fmt(ex.endAt)}`));
       list.forEach(a => card.append(el("p", {}, attemptLine(ex, a))));
+      if (ex.showResults === false && list.length) card.append(el("p", { className: "muted" }, "درجة هذا الامتحان مش هتظهر لك."));
       if (action) { const b = el("button", { type: "button", className: "btn" }, action[0]); b.onclick = action[1]; card.append(b); }
       else if (hint) card.append(el("p", { className: "muted" }, hint));
       listBox.append(card);
@@ -102,12 +106,12 @@ export function initStudentExams(fb, user, data, h) {
       const fin = list.filter(a => a.status === "submitted" || finished(a, ex));
       if (fin.length) {
         done++;
-        const gr = fin.filter(a => a.graded);
+        const gr = fin.filter(a => a.graded && showsResults(ex));
         if (gr.length) { const best = Math.max(...gr.map(a => (a.total ? a.score / a.total * 100 : 0))); pctSum += best; pctN++; }
         const rc = el("article", { className: "card" }, el("h3", {}, ex.title));
         fin.forEach(a => {
           rc.append(el("p", {}, attemptLine(ex, a)));
-          if (a.graded && (ex.status === "closed" || now > end)) {
+          if (a.graded && showsResults(ex) && (ex.status === "closed" || now > end)) {
             const b = el("button", { type: "button", className: "btn ghost" }, `تفاصيل المحاولة ${a.n}`);
             b.onclick = () => showDetails(ex, a); rc.append(b, " ");
           }
@@ -117,7 +121,7 @@ export function initStudentExams(fb, user, data, h) {
     });
     if (!resBox.children.length) resBox.append(el("p", { className: "empty" }, "ستظهر نتائجك هنا بعد أداء الامتحانات."));
     const stats = { done, passed: 0, avgPct: pctN ? pctSum / pctN : null, perfect: 0, exams: exams.map(x => ({ id: x.id, title: x.title })) };
-    exams.forEach(ex => { const gr = ex.attempts_list.filter(a => a.graded); if (gr.some(a => a.passed)) stats.passed++; if (gr.some(a => a.total > 0 && a.score >= a.total)) stats.perfect++; });
+    exams.forEach(ex => { const gr = ex.attempts_list.filter(a => a.graded && showsResults(ex)); if (gr.some(a => a.passed)) stats.passed++; if (gr.some(a => a.total > 0 && a.score >= a.total)) stats.perfect++; });
     window.__lmsStats = stats; window.dispatchEvent(new CustomEvent("lms-stats", { detail: stats }));
     const sc = $("#scList");
     if (sc) { sc.innerHTML = ""; if (!exams.length) sc.append(el("p", { className: "empty" }, "لا توجد مواعيد امتحانات لصفك حتى الآن.")); exams.forEach(x => sc.append(el("article", { className: "card" }, el("h3", {}, x.title), el("p", {}, `من ${fmt(x.startAt)}`), el("p", {}, `إلى ${fmt(x.endAt)}`), el("span", { className: "badge" }, `${x.durationMin} دقيقة`), " ", el("span", { className: "badge" }, ST[x.status])))); }
@@ -303,24 +307,142 @@ export function initAdminExams(fb, perms, h) {
 
     // ---------- الامتحانات ----------
     const ef = $("#exForm"), en = $("#exAdminNotice"), elist = $("#exAdminList"), pick = $("#exPick");
-    const syncE = () => { const r = $("#ex-src").value === "random"; $("#ex-random-wrap").hidden = !r; $("#ex-manual-wrap").hidden = r; };
-    $("#ex-src").onchange = syncE; syncE();
+    let draft = [];        // أسئلة الامتحان اللي بيتكتب دلوقتي
+    let draftEdit = null;  // فهرس السؤال اللي بيتعدل في المحرر (null = سؤال جديد)
+    let lastQ = null;      // آخر سؤال اتضاف، لزرار «سؤال زي اللي فات»
+
+    const newQid = () => "q" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const exOpts = $("#exqOpts");
+    for (let i = 0; i < 4; i++) {
+      exOpts.append(el("div", { className: "optrow" },
+        el("input", { type: "radio", name: "exq-correct", value: String(i), "aria-label": "الإجابة الصح " + (i + 1) }),
+        el("input", { type: "text", className: "exq-opt", placeholder: "الاختيار " + (i + 1), "aria-label": "الاختيار " + (i + 1) })));
+    }
+    const exOptInputs = () => Array.from(exOpts.querySelectorAll(".exq-opt"));
+    const exRadios = () => Array.from(exOpts.querySelectorAll("input[type=radio]"));
+
+    const syncComposer = () => {
+      const t = $("#exq-type").value;
+      $("#exq-mcq-wrap").hidden = t !== "mcq";
+      $("#exq-tf-wrap").hidden = t !== "tf";
+      $("#exq-model-wrap").hidden = isAuto(t);
+    };
+    $("#exq-type").onchange = syncComposer;
+
+    function clearComposer() {
+      draftEdit = null;
+      $("#exq-text").value = ""; $("#exq-model").value = ""; $("#exq-tf").value = "true"; $("#exq-points").value = "1";
+      exOptInputs().forEach(i => { i.value = ""; });
+      exRadios().forEach(r => { r.checked = false; });
+      $("#exqTitle").textContent = "أضف سؤال"; $("#exqCancel").hidden = true;
+      notice($("#exqNote"), "");
+      syncComposer();
+    }
+    function fillComposer(q) {
+      $("#exq-type").value = q.type; $("#exq-points").value = q.points;
+      $("#exq-text").value = q.text || ""; $("#exq-model").value = q.model || "";
+      $("#exq-tf").value = q.type === "tf" && q.correct === false ? "false" : "true";
+      exOptInputs().forEach((inp, i) => { inp.value = (q.options && q.options[i]) || ""; });
+      exRadios().forEach((r, i) => { r.checked = q.type === "mcq" && q.correct === i; });
+      syncComposer();
+    }
+    function readComposer() {
+      const type = $("#exq-type").value, text = $("#exq-text").value.trim(), pts = Number($("#exq-points").value);
+      if (!text) return "اكتب نص السؤال.";
+      if (!(pts > 0)) return "اكتب درجة السؤال (رقم أكبر من صفر).";
+      const q = { type, text, points: pts, options: [], correct: null, model: "" };
+      if (type === "mcq") {
+        const inputs = exOptInputs(), idx = exRadios().findIndex(r => r.checked), kept = [];
+        let c = 0;
+        inputs.forEach((inp, i) => { const v = inp.value.trim(); if (v) { if (i === idx) c = kept.length; kept.push(v); } });
+        if (kept.length < 2) return "اكتب اختيارين على الأقل.";
+        if (idx < 0 || !inputs[idx].value.trim()) return "علّم على الإجابة الصح.";
+        q.options = kept; q.correct = c;
+      } else if (type === "tf") q.correct = $("#exq-tf").value === "true";
+      else q.model = $("#exq-model").value.trim();
+      return q;
+    }
+    function renderDraft() {
+      const box = $("#exQList");
+      box.innerHTML = "";
+      $("#exQCount").textContent = String(draft.length);
+      $("#exQTotal").textContent = String(draft.reduce((s, q) => s + q.points, 0));
+      if (!draft.length) { box.append(el("p", { className: "empty" }, "لسه مفيش أسئلة. اكتب أول سؤال تحت واضغط «أضف السؤال».")); return; }
+      draft.forEach((q, i) => {
+        const edit = el("button", { type: "button", className: "btn ghost" }, "تعديل");
+        const del = el("button", { type: "button", className: "btn ghost danger" }, "حذف");
+        const up = el("button", { type: "button", className: "btn ghost", "aria-label": "تحريك لفوق" }, "▲");
+        const down = el("button", { type: "button", className: "btn ghost", "aria-label": "تحريك لتحت" }, "▼");
+        edit.onclick = () => { draftEdit = i; fillComposer(q); $("#exqTitle").textContent = "تعديل السؤال " + (i + 1); $("#exqCancel").hidden = false; $("#exq-text").focus(); };
+        del.onclick = () => { draft.splice(i, 1); if (draftEdit === i) clearComposer(); else if (draftEdit !== null && draftEdit > i) draftEdit--; renderDraft(); };
+        up.onclick = () => { if (i === 0) return; [draft[i - 1], draft[i]] = [draft[i], draft[i - 1]]; if (draftEdit === i) draftEdit = i - 1; else if (draftEdit === i - 1) draftEdit = i; renderDraft(); };
+        down.onclick = () => { if (i === draft.length - 1) return; [draft[i + 1], draft[i]] = [draft[i], draft[i + 1]]; if (draftEdit === i) draftEdit = i + 1; else if (draftEdit === i + 1) draftEdit = i; renderDraft(); };
+        const kids = [el("h3", {}, `${i + 1}. ${q.text}`), el("span", { className: "badge" }, QT[q.type] || ""), " ", el("span", { className: "badge" }, q.points + " درجة")];
+        if (q.type === "mcq" && q.options.length) kids.push(el("p", { className: "muted" }, "الاختيارات: " + q.options.join(" / ") + " — الصح: " + (q.options[q.correct] || "؟")));
+        if (q.type === "tf") kids.push(el("p", { className: "muted" }, "الإجابة الصح: " + (q.correct ? "صح" : "خطأ")));
+        if (!isAuto(q.type) && q.model) kids.push(el("p", { className: "muted" }, "النموذج: " + q.model));
+        kids.push(el("div", { className: "row-actions" }, up, down, edit, del));
+        box.append(el("article", { className: "card" }, ...kids));
+      });
+    }
+    $("#exqAdd").onclick = () => {
+      const q = readComposer();
+      if (typeof q === "string") return notice($("#exqNote"), q);
+      if (draftEdit === null) { q.id = newQid(); draft.push(q); }
+      else { q.id = draft[draftEdit].id; draft[draftEdit] = q; }
+      lastQ = { ...q };
+      clearComposer(); renderDraft();
+      notice($("#exqNote"), "تم إضافة السؤال.", "success");
+      $("#exq-text").focus();
+    };
+    $("#exqCancel").onclick = clearComposer;
+    $("#exqDup").onclick = () => {
+      if (!lastQ) return notice($("#exqNote"), "لسه مفيش سؤال سابق. اكتب السؤال الأول الأول.");
+      fillComposer(lastQ);
+      $("#exq-text").value = "";
+      draftEdit = null; $("#exqTitle").textContent = "أضف سؤال"; $("#exqCancel").hidden = true;
+      notice($("#exqNote"), "نفس نوع ودرجة السؤال اللي فات. اكتب النص الجديد.", "success");
+      $("#exq-text").focus();
+    };
+
     function renderPick(selected) {
       const keep = selected || new Set(Array.from(pick.querySelectorAll("input:checked")).map(i => i.value));
       pick.innerHTML = "";
       const g = $("#ex-grade").value, rows = bank.filter(q => q.grade === g);
-      if (!rows.length) pick.append(el("p", { className: "empty" }, "لا توجد أسئلة في البنك لهذا الصف."));
+      if (!rows.length) pick.append(el("p", { className: "empty" }, "مفيش أسئلة في البنك لهذا الصف. تقدر تكتب الأسئلة على طول فوق."));
       rows.forEach(q => pick.append(el("label", { className: "check" }, el("input", { type: "checkbox", value: q.id, checked: keep.has(q.id) }), ` ${q.text.slice(0, 80)} (${QT[q.type]} - ${q.points})`)));
     }
     $("#ex-grade").onchange = () => renderPick(new Set());
+    const fromBank = q => ({ id: q.id, type: q.type, text: q.text, points: q.points, options: (q.options || []).slice(), correct: isAuto(q.type) ? q.correct : null, model: q.model || "" });
+    $("#exPickAdd").onclick = () => {
+      const ids = new Set(Array.from(pick.querySelectorAll("input:checked")).map(i => i.value));
+      const rows = bank.filter(q => ids.has(q.id));
+      if (!rows.length) return notice(en, "علّم على سؤال واحد على الأقل من البنك.");
+      const have = new Set(draft.map(q => q.id));
+      rows.forEach(q => { if (!have.has(q.id)) draft.push(fromBank(q)); });
+      renderPick(new Set()); renderDraft();
+      notice(en, `تم إضافة ${rows.length} سؤال من البنك.`, "success");
+    };
+    $("#exPickRandom").onclick = () => {
+      const g = $("#ex-grade").value, n = parseInt($("#ex-rcount").value, 10);
+      const pool = bank.filter(q => q.grade === g && !draft.some(d => d.id === q.id));
+      if (!(n >= 1)) return notice(en, "اكتب عدد الأسئلة العشوائية.");
+      if (!pool.length) return notice(en, "مفيش أسئلة كفاية في البنك لهذا الصف.");
+      shuffled(pool, String(Math.random())).slice(0, n).forEach(q => draft.push(fromBank(q)));
+      renderDraft();
+      notice(en, `تم إضافة ${Math.min(n, pool.length)} سؤال عشوائي.`, "success");
+    };
+
     const resetE = () => {
       editingE = null; locked = false; ef.reset();
-      // افتراضيًا: يبدأ دلوقتي، ويقفل بعد 30 يوم، ومنشور — عشان الإنشاء يبقى عنوان + أسئلة + نشر
+      draft = []; draftEdit = null; lastQ = null; clearComposer();
+      // افتراضيًا: يبدأ دلوقتي، ويقفل بعد 30 يوم، ومنشور — عشان الإنشاء يبقى عنوان + أسئلة + حفظ
       $("#ex-start").value = toLocalInput(new Date());
       $("#ex-end").value = toLocalInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
-      $("#ex-status").value = "published";
-      $("#exFormTitle").textContent = "إنشاء امتحان"; $("#exCancel").hidden = true;
-      $("#exQWrap").hidden = false; $("#exLock").hidden = true; syncE(); renderPick(new Set());
+      $("#ex-status").value = "published"; $("#ex-showres").checked = true;
+      $("#exFormTitle").textContent = "امتحان جديد"; $("#exCancel").hidden = true;
+      $("#exQWrap").hidden = false; $("#exLock").hidden = true;
+      renderPick(new Set()); renderDraft();
     };
     $("#exCancel").onclick = resetE;
 
@@ -345,20 +467,28 @@ export function initAdminExams(fb, perms, h) {
         };
         const acts = el("div", { className: "row-actions" }, edit);
         if (ex.status !== "published") acts.append(setSt("published", "نشر")); if (ex.status === "published") acts.append(setSt("draft", "إخفاء"), setSt("closed", "إغلاق")); if (ex.status === "closed") acts.append(setSt("draft", "إخفاء")); acts.append(del);
-        elist.append(el("article", { className: "card" }, el("h3", {}, ex.title), el("span", { className: "badge" }, ST[ex.status]), " ", el("span", { className: "badge" }, GRADES[ex.grade] || ""), " ", el("span", { className: "badge" }, `${ex.qCount} سؤال`), " ", el("span", { className: "badge" }, `${ex.total} درجة`), " ", el("span", { className: "badge" }, `${ex.durationMin} دقيقة`), el("p", { className: "muted" }, `من ${fmt(ex.startAt)} إلى ${fmt(ex.endAt)}`), acts));
+        elist.append(el("article", { className: "card" }, el("h3", {}, ex.title), el("span", { className: "badge" }, ST[ex.status]), " ", el("span", { className: "badge" }, GRADES[ex.grade] || ""), " ", el("span", { className: "badge" }, `${ex.qCount} سؤال`), " ", el("span", { className: "badge" }, `${ex.total} درجة`), " ", el("span", { className: "badge" }, `${ex.durationMin} دقيقة`), " ", el("span", { className: "badge" }, `${ex.attempts} محاولة`), " ", el("span", { className: "badge" }, ex.showResults === false ? "الدرجة مخفية" : "الدرجة ظاهرة"), el("p", { className: "muted" }, `من ${fmt(ex.startAt)} إلى ${fmt(ex.endAt)}`), acts));
       });
     }
     async function editExam(ex) {
       editingE = ex.id; $("#exFormTitle").textContent = "تعديل امتحان"; $("#exCancel").hidden = false;
       $("#ex-title").value = ex.title; $("#ex-desc").value = ex.description || ""; $("#ex-grade").value = ex.grade;
       $("#ex-start").value = toLocalInput(ex.startAt.toDate()); $("#ex-end").value = toLocalInput(ex.endAt.toDate());
-      $("#ex-dur").value = ex.durationMin; $("#ex-att").value = ex.attempts; $("#ex-pass").value = ex.passPercent; $("#ex-shuffle").checked = !!ex.shuffle; $("#ex-status").value = ex.status;
+      $("#ex-dur").value = ex.durationMin; $("#ex-att").value = ex.attempts; $("#ex-pass").value = ex.passPercent;
+      $("#ex-shuffle").checked = !!ex.shuffle; $("#ex-showres").checked = ex.showResults !== false; $("#ex-status").value = ex.status;
+      draft = []; draftEdit = null; lastQ = null; clearComposer();
       try {
         const has = await F.getDocs(F.query(F.collection(db, "exams", ex.id, "attempts"), F.limit(1)));
         locked = !has.empty;
-        const items = await F.getDocs(F.collection(db, "exams", ex.id, "items"));
-        $("#ex-src").value = "manual"; syncE(); renderPick(new Set(items.docs.map(d => d.id)));
+        if (!locked) {
+          const [items, ks] = await Promise.all([F.getDocs(F.collection(db, "exams", ex.id, "items")), F.getDoc(F.doc(db, "examKeys", ex.id))]);
+          const keys = ks.exists() ? (ks.data().keys || {}) : {};
+          draft = items.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.order - b.order)
+            .map(q => ({ id: q.id, type: q.type, text: q.text, points: q.points, options: q.options || [], correct: keys[q.id] ? keys[q.id].correct : null, model: keys[q.id] ? (keys[q.id].model || "") : "" }));
+        }
       } catch (e) { notice(en, errMsg(e)); }
+      renderPick(new Set(draft.map(q => q.id)));
+      renderDraft();
       $("#exQWrap").hidden = locked; $("#exLock").hidden = !locked;
       $("#ex-title").focus();
     }
@@ -369,27 +499,15 @@ export function initAdminExams(fb, perms, h) {
       const start = new Date($("#ex-start").value), end = new Date($("#ex-end").value);
       const dur = parseInt($("#ex-dur").value, 10), att = parseInt($("#ex-att").value, 10), pass = Number($("#ex-pass").value);
       if (!title.value.trim()) return fieldError(title, "اكتب عنوان الامتحان.");
-      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return notice(en, "حدد موعد بداية ونهاية صحيحين (النهاية بعد البداية).");
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return notice(en, "حدد وقت الفتح ووقت القفل (القفل لازم يكون بعد الفتح).");
       if (!(dur >= 1 && dur <= 600)) return notice(en, "مدة الامتحان بالدقائق (من 1 إلى 600).");
-      if (!(att >= 1 && att <= 5)) return notice(en, "عدد المحاولات من 1 إلى 5.");
+      if (!(att >= 1 && att <= 20)) return notice(en, "عدد المحاولات من 1 إلى 20.");
       if (!(pass >= 0 && pass <= 100)) return notice(en, "درجة النجاح نسبة مئوية من 0 إلى 100.");
-      let chosen = null;
-      if (!locked) {
-        if ($("#ex-src").value === "random") {
-          const lesson = $("#ex-rlesson").value.trim(), n = parseInt($("#ex-rcount").value, 10);
-          const pool = bank.filter(q => q.grade === g && (!lesson || q.lesson === lesson));
-          if (!(n >= 1)) return notice(en, "اكتب عدد الأسئلة العشوائية.");
-          if (pool.length < n) return notice(en, `البنك فيه ${pool.length} سؤال فقط بهذه الشروط.`);
-          chosen = shuffled(pool, String(Math.random())).slice(0, n);
-        } else {
-          const ids = new Set(Array.from(pick.querySelectorAll("input:checked")).map(i => i.value));
-          chosen = bank.filter(q => ids.has(q.id));
-          if (!chosen.length) return notice(en, "اختر سؤالًا واحدًا على الأقل من البنك.");
-        }
-      }
+      const chosen = locked ? [] : draft.slice();
+      if (!locked && !chosen.length) return notice(en, "أضف سؤالًا واحدًا على الأقل.");
       try {
         const id = editingE || F.doc(F.collection(db, "exams")).id, old = exams.find(x => x.id === editingE);
-        const meta = { title: title.value.trim(), description: $("#ex-desc").value.trim(), grade: g, startAt: F.Timestamp.fromDate(start), endAt: F.Timestamp.fromDate(end), durationMin: dur, attempts: att, passPercent: pass, shuffle: $("#ex-shuffle").checked, status: $("#ex-status").value, createdAt: old ? old.createdAt : F.serverTimestamp() };
+        const meta = { title: title.value.trim(), description: $("#ex-desc").value.trim(), grade: g, startAt: F.Timestamp.fromDate(start), endAt: F.Timestamp.fromDate(end), durationMin: dur, attempts: att, passPercent: pass, shuffle: $("#ex-shuffle").checked, showResults: $("#ex-showres").checked, status: $("#ex-status").value, createdAt: old ? old.createdAt : F.serverTimestamp() };
         const batch = F.writeBatch(db);
         if (locked) { Object.assign(meta, { qCount: old.qCount, total: old.total }); batch.set(F.doc(db, "exams", id), meta); }
         else {
@@ -403,7 +521,12 @@ export function initAdminExams(fb, perms, h) {
           });
           batch.set(F.doc(db, "examKeys", id), { keys });
         }
-        await batch.commit(); await logActivity(fb, editingE ? "تعديل امتحان" : "إنشاء امتحان", meta.title);
+        await batch.commit();
+        await logActivity(fb, editingE ? "تعديل امتحان" : "إنشاء امتحان", meta.title);
+        // إشعار الطلبة أول ما الامتحان ينشر (مرة واحدة، مش مع كل تعديل)
+        if (meta.status === "published" && !(old && old.status === "published")) {
+          await h.notifyStudents(fb, { title: "امتحان جديد: " + meta.title, body: `${meta.qCount} سؤال - ${meta.durationMin} دقيقة - الصف: ${GRADES[meta.grade] || ""}`, target: meta.grade, kind: "exam", refId: id });
+        }
         resetE(); notice(en, "تم حفظ الامتحان.", "success"); loadExams(); loadResExams && loadResExams();
       } catch (err) { notice(en, errMsg(err)); }
     };
