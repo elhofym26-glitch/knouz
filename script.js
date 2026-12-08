@@ -131,8 +131,8 @@ function buildNav(items, container) {
   navHandler = show; window.addEventListener("hashchange", show); show();
 }
 
-const STUDENT_NAV = [["s-home","الرئيسية","home"],["s-lectures","المحاضرات","video"],["s-exams","الامتحانات","exam"],["s-homework","الواجبات","homework"],["s-library","المكتبة الأدبية","library"],["s-stories","قصص","stories"],["s-results","درجاتي ونتائجي","results"],["s-certs","شهاداتي","certs"],["s-notifs","الإشعارات","notifs"],["s-schedule","المواعيد","schedule"],["s-profile","الملف الشخصي","profile"],["s-contact","التواصل مع الإدارة","contact"]];
-const ADMIN_NAV = [["a-dashboard","الإحصائيات","results"],["a-students","إدارة الطلاب","users"],["a-content","المحاضرات والملفات","folder"],["a-homework","الواجبات","homework"],["a-exams","الامتحانات وبنك الأسئلة","exam"],["a-library","المكتبة الأدبية","library"],["a-stories","القصص","stories"],["a-notifs","الإشعارات","notifs"],["a-results","النتائج","results"],["a-rewards","الإنجازات والشهادات والترتيب","trophy"],["a-messages","الرسائل وبيانات التواصل","mail"],["a-admins","إدارة الأدمن","shield"]];
+const STUDENT_NAV = [["s-home","الرئيسية","home"],["s-lectures","المحاضرات","video"],["s-exams","الامتحانات","exam"],["s-homework","الواجبات","homework"],["s-stories","قصص","stories"],["s-results","درجاتي ونتائجي","results"],["s-certs","شهاداتي","certs"],["s-notifs","الإشعارات","notifs"],["s-schedule","المواعيد","schedule"],["s-profile","الملف الشخصي","profile"],["s-contact","التواصل مع الإدارة","contact"]];
+const ADMIN_NAV = [["a-dashboard","الإحصائيات","results"],["a-students","إدارة الطلاب","users"],["a-content","المحاضرات والملفات","folder"],["a-homework","الواجبات","homework"],["a-exams","الامتحانات وبنك الأسئلة","exam"],["a-stories","القصص","stories"],["a-notifs","الإشعارات","notifs"],["a-results","النتائج","results"],["a-rewards","الإنجازات والشهادات والترتيب","trophy"],["a-messages","الرسائل وبيانات التواصل","mail"],["a-admins","إدارة الأدمن","shield"]];
 
 // ---------- validation ----------
 function fieldError(input, msg) {
@@ -448,8 +448,21 @@ function initAdminLogin() {
     finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label || "دخول"; } }
   });
 }
-const helpers = { $, $$, notice, fieldError, errMsg, logActivity, GRADES, phoneOk };
-const PERMS = [["students","إدارة الطلاب"],["content","المحاضرات والملفات"],["homework","الواجبات"],["exams","الامتحانات وبنك الأسئلة"],["library","المكتبة الأدبية"],["notifs","الإشعارات"],["results","النتائج"]];
+const helpers = { $, $$, notice, fieldError, errMsg, logActivity, GRADES, phoneOk, notifyStudents };
+
+// إشعار الطلبة: بيتكتب في مجموعة notifications بنفس نظام الجمهور (كل الطلبة أو صف)، فالطالب المستهدف يلاقيه في سجل إشعاراته
+async function notifyStudents(fb, n = {}) {
+  if (!fb || !n.title) return;
+  try {
+    await fb.F.addDoc(fb.F.collection(fb.db, "notifications"), {
+      title: n.title, body: n.body || "", target: n.target || "all",
+      kind: n.kind || "general", refId: n.refId || "", auto: true,
+      createdBy: fb.auth.currentUser ? fb.auth.currentUser.uid : "",
+      createdAt: fb.F.serverTimestamp()
+    });
+  } catch (e) { console.error("notifyStudents", e); }
+}
+const PERMS = [["students","إدارة الطلاب"],["content","المحاضرات والملفات"],["homework","الواجبات"],["exams","الامتحانات وبنك الأسئلة"],["library","القصص"],["notifs","الإشعارات"],["results","النتائج"]];
 
 async function logActivity(fb, action, target = "") {
   try { await fb.F.addDoc(fb.F.collection(fb.db, "activity"), { actorUid: fb.auth.currentUser.uid, action, target, at: fb.F.serverTimestamp() }); } catch (e) { console.error(e); }
@@ -491,7 +504,7 @@ async function renderAdminState(fb, user) {
   // القائمة الأول: لو قسم وقع، باقي الأقسام تفضل شغالة
   buildNav(items, view);
   const safe = (label, fn) => { try { fn(); } catch (e) { console.error(label, e); } };
-  safe("stats", () => { loadStats(fb, hasP("students"), hasP("content"), hasP("homework"), hasP("exams") || hasP("results")).catch(e => console.error(e)); });
+  safe("stats", () => { loadStats(fb, hasP("students"), hasP("content"), hasP("homework"), hasP("exams") || hasP("results"), hasP("results")).catch(e => console.error(e)); });
   if (!initedAdmins.has(user.uid)) {
     initedAdmins.add(user.uid);
     safe("content", () => initAdminContent(fb, adm, helpers));
@@ -503,24 +516,31 @@ async function renderAdminState(fb, user) {
   }
 }
 
-async function loadStats(fb, canStudents, canContent, canHw, canEx) {
+async function loadStats(fb, canStudents, canContent, canHw, canEx, canResults) {
   const { F, db } = fb, grid = $("#statsGrid");
   if (!grid) return;
   const c = (...w) => F.getCountFromServer(F.query(F.collection(db, "users"), ...w));
   const cc = n => F.getCountFromServer(F.collection(db, n));
+  // متوسط درجات الطلاب: متوسط نسب نتائج الامتحانات المصححة (نفس بيانات الترتيب)، و"—" لو لسه مفيش نتائج.
+  const avgResults = async () => {
+    const snap = await F.getDocs(F.collection(db, "leaderboard"));
+    const pcts = snap.docs.map(d => d.data()).map(r => r.percent).filter(p => typeof p === "number" && isFinite(p));
+    if (!pcts.length) return null;
+    return Math.round(pcts.reduce((s, p) => s + p, 0) / pcts.length) + "%";
+  };
   const jobs = [
-    ["إجمالي الطلاب", canStudents ? () => c(F.where("role", "==", "student")) : null],
-    ["الطلاب النشطون", canStudents ? () => c(F.where("role", "==", "student"), F.where("status", "==", "active")) : null],
-    ["الحسابات الموقوفة", canStudents ? () => c(F.where("role", "==", "student"), F.where("status", "==", "suspended")) : null],
-    ["عدد المحاضرات", canContent ? () => cc("lectures") : null],
-    ["عدد الامتحانات", canEx ? () => cc("exams") : null],
-    ["عدد الواجبات", canHw ? () => cc("homework") : null],
-    ["متوسط درجات الطلاب", null]
+    ["إجمالي الطلاب", canStudents ? async () => (await c(F.where("role", "==", "student"))).data().count : null],
+    ["الطلاب النشطون", canStudents ? async () => (await c(F.where("role", "==", "student"), F.where("status", "==", "active"))).data().count : null],
+    ["الحسابات الموقوفة", canStudents ? async () => (await c(F.where("role", "==", "student"), F.where("status", "==", "suspended"))).data().count : null],
+    ["عدد المحاضرات", canContent ? async () => (await cc("lectures")).data().count : null],
+    ["عدد الامتحانات", canEx ? async () => (await cc("exams")).data().count : null],
+    ["عدد الواجبات", canHw ? async () => (await cc("homework")).data().count : null],
+    ["متوسط درجات الطلاب", canResults ? avgResults : null]
   ];
   // كل الأرقام بتتجاب مع بعض بالتوازي بدل ما تستنى واحد ورا التاني
   const values = await Promise.all(jobs.map(async ([title, run]) => {
     if (!run) return [title, "—"];
-    try { return [title, String((await run()).data().count)]; }
+    try { const out = await run(); return [title, out == null ? "—" : String(out)]; }
     catch (e) { console.error("stat", title, e); return [title, "تعذر التحميل"]; }
   }));
   grid.innerHTML = "";
