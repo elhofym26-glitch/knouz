@@ -411,3 +411,26 @@ body.has-installbar{padding-bottom:6.5rem}
 video.card-media{width:100%}
 audio.card-media{width:100%;height:42px}
 .card-media-btn{margin-top:.6rem;display:inline-flex}
+
+/* ===== حماية العرض: المحتوى المدفوع وامتحانات الـ PDF ===== */
+.protected{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.protected input,.protected textarea,.protected select{user-select:text;-webkit-user-select:text}
+.protected img,.protected iframe{pointer-events:none;-webkit-user-drag:none}
+.protected.is-blurred > *:not(.wm-layer){filter:blur(16px)}
+.protected.is-blurred::after{content:"الصفحة اتقفلت مؤقتًا للحماية — ارجع للصفحة عشان تكمّل";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:1rem;font-weight:700;background:rgba(0,0,0,.35);color:#fff;z-index:5;border-radius:var(--radius-sm)}
+.wm-layer{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);gap:1.4rem 0;align-content:space-around;justify-items:center;overflow:hidden;pointer-events:none;z-index:3;opacity:.17}
+.wm-layer span{transform:rotate(-24deg);font-size:.8rem;font-weight:800;color:var(--navy);white-space:nowrap;letter-spacing:.5px}
+[data-theme="dark"] .wm-layer span{color:#fff}
+.pdf-viewer{position:relative;max-height:72vh;overflow:auto;padding:.4rem;border-radius:var(--radius-sm);background:var(--surface-2)}
+.pdf-pages{display:grid;gap:.7rem}
+.pdf-pages img{display:block;width:100%;height:auto;border-radius:8px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.exam-dialog .pdf-viewer{max-height:46vh}
+.pdf-page{position:relative;line-height:0}
+.pdf-page img{line-height:normal}
+.pdf-notes{position:absolute;inset:0;pointer-events:none}
+.pdf-note{position:absolute;pointer-events:auto;background:rgba(255,255,255,.94);border:1.5px solid #1d7a82;border-radius:8px;box-shadow:0 3px 12px rgba(0,0,0,.18);padding:.3rem;width:62%;min-width:150px;line-height:1.4;z-index:4}
+.pdf-note textarea{width:100%;min-height:2.6rem;border:0;background:transparent;resize:vertical;font:inherit;font-size:.9rem;line-height:1.5;padding:.1rem;color:#111}
+.pdf-note .pdf-note-del{position:absolute;inset-block-start:-.6rem;inset-inline-end:-.6rem;width:1.5rem;height:1.5rem;border-radius:50%;border:0;background:#b3392f;color:#fff;font-size:.9rem;line-height:1;cursor:pointer}
+.pdf-hint{font-size:.85rem;color:#666;margin:.3rem 0 .6rem}
+.pdf-viewer iframe{width:100%;height:68vh;border:0;border-radius:8px;background:#fff}
+@media print{.protected{display:none!important}}
