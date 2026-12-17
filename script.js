@@ -2,6 +2,7 @@ import { firebaseConfig, isConfigured, brand } from "./firebase-config.js";
 import { initStudentContent, initAdminContent } from "./content.js";
 import { initStudentExams, initAdminExams } from "./exams.js";
 import { initStudentExtras, initAdminExtras } from "./extras.js";
+import { initStudentVideos, initAdminVideos } from "./videos.js";
 
 window.__lmsReady = "phase2";
 const $ = (s, r = document) => r.querySelector(s);
@@ -131,8 +132,8 @@ function buildNav(items, container) {
   navHandler = show; window.addEventListener("hashchange", show); show();
 }
 
-const STUDENT_NAV = [["s-home","الرئيسية","home"],["s-lectures","المحاضرات","video"],["s-exams","الامتحانات","exam"],["s-homework","الواجبات","homework"],["s-stories","قصص","stories"],["s-results","درجاتي ونتائجي","results"],["s-certs","شهاداتي","certs"],["s-notifs","الإشعارات","notifs"],["s-schedule","المواعيد","schedule"],["s-profile","الملف الشخصي","profile"],["s-contact","التواصل مع الإدارة","contact"]];
-const ADMIN_NAV = [["a-dashboard","الإحصائيات","results"],["a-students","إدارة الطلاب","users"],["a-content","المحاضرات والملفات","folder"],["a-homework","الواجبات","homework"],["a-exams","الامتحانات وبنك الأسئلة","exam"],["a-stories","القصص","stories"],["a-notifs","الإشعارات","notifs"],["a-results","النتائج","results"],["a-rewards","الإنجازات والشهادات والترتيب","trophy"],["a-messages","الرسائل وبيانات التواصل","mail"],["a-admins","إدارة الأدمن","shield"]];
+const STUDENT_NAV = [["s-home","الرئيسية","home"],["s-lectures","المحاضرات","video"],["s-videos","الفيديوهات","video"],["s-exams","الامتحانات","exam"],["s-homework","الواجبات","homework"],["s-stories","قصص","stories"],["s-results","درجاتي ونتائجي","results"],["s-certs","شهاداتي","certs"],["s-notifs","الإشعارات","notifs"],["s-schedule","المواعيد","schedule"],["s-profile","الملف الشخصي","profile"],["s-contact","التواصل مع الإدارة","contact"]];
+const ADMIN_NAV = [["a-dashboard","الإحصائيات","results"],["a-students","إدارة الطلاب","users"],["a-content","المحاضرات والملفات","folder"],["a-videos","الفيديوهات","video"],["a-homework","الواجبات","homework"],["a-exams","الامتحانات وبنك الأسئلة","exam"],["a-stories","القصص","stories"],["a-notifs","الإشعارات","notifs"],["a-results","النتائج","results"],["a-rewards","الإنجازات والشهادات والترتيب","trophy"],["a-messages","الرسائل وبيانات التواصل","mail"],["a-admins","إدارة الأدمن","shield"]];
 
 // ---------- validation ----------
 function fieldError(input, msg) {
@@ -397,6 +398,7 @@ async function renderStudentState(fb, user) {
     const safe = (label, fn) => { try { fn(); } catch (e) { console.error(label, e); } };
     safe("bindProfile", () => bindProfile(fb, user, data));
     safe("content", () => initStudentContent(fb, user, data, helpers));
+    safe("videos", () => initStudentVideos(fb, user, data, helpers));
     safe("extras", () => initStudentExtras(fb, user, data, helpers));
     safe("exams", () => initStudentExams(fb, user, data, helpers));
   }
@@ -508,6 +510,7 @@ async function renderAdminState(fb, user) {
   if (!initedAdmins.has(user.uid)) {
     initedAdmins.add(user.uid);
     safe("content", () => initAdminContent(fb, adm, helpers));
+    safe("videos", () => initAdminVideos(fb, adm, helpers));
     safe("exams", () => initAdminExams(fb, { exams: hasP("exams"), results: hasP("results") }, helpers));
     safe("extras", () => initAdminExtras(fb, { library: hasP("library"), notifs: hasP("notifs"), results: hasP("results"), students: hasP("students") }, helpers));
     safe("students", () => initStudentsPanel(fb, isOwner || !!(adm.perms && adm.perms.students)));
