@@ -1,10 +1,13 @@
 // المرحلة 5: بنك الأسئلة + الامتحانات + التصحيح + النتائج.
 // ملاحظة أمان: مفاتيح الإجابات (examKeys) لا يقرأها الطالب أبدًا. التصحيح يتم من حساب الأدمن (الخطة المجانية بدون سيرفر).
+import { protectNode, mountPdf, uploadToCloudinary, uploadReady, uploadErrText } from "./extras.js";
 
 const QT = { mcq: "اختيار من متعدد", tf: "صح وخطأ", essay: "مقالي", irab: "إعراب" };
 const ST = { draft: "مخفي", published: "منشور", closed: "مغلق" };
 const isAuto = t => t === "mcq" || t === "tf";
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; };
+// عنوان السؤال: للامتحانات اللي أسئلتها في ورقة PDF مفيش نص، فنكتب رقم السؤال بس
+const qLabel = (q, i) => (q && q.text && q.text.trim()) ? `${i + 1}. ${q.text}` : `السؤال ${i + 1}`;
 const fmt = ts => ts && ts.toDate ? ts.toDate().toLocaleString("ar-EG") : "";
 const pad = n => String(n).padStart(2, "0");
 const toLocalInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -30,7 +33,7 @@ function gradeAttempt(exam, keys, att, serverTs) {
   for (const qid of Object.keys(keys)) {
     const k = keys[qid], a = att.answers ? att.answers[qid] : undefined;
     let s;
-    if (isAuto(k.type)) s = (a !== undefined && a === k.correct) ? k.points : 0;
+    if (isAuto(k.type) && k.correct !== null && k.correct !== undefined) s = (a !== undefined && a === k.correct) ? k.points : 0;
     else if (att.manual && att.manual[qid] !== undefined) s = att.manual[qid];
     else { pending++; continue; }
     perQ[qid] = s; score += s;
@@ -45,6 +48,8 @@ export function initStudentExams(fb, user, data, h) {
   const grade = data.grade;
   const listBox = $("#sxList"), resBox = $("#srList");
   let exams = [];
+  // العلامة المائية على أوراق الامتحانات وأسئلتها
+  const who = { name: data.fullName || "", phone: data.studentPhone || "" };
 
   async function loadAll() {
     listBox.innerHTML = ""; listBox.append(el("p", { className: "empty" }, "جاري التحميل..."));
@@ -53,6 +58,7 @@ export function initStudentExams(fb, user, data, h) {
       exams = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => msOf(b.startAt) - msOf(a.startAt));
       await Promise.all(exams.map(async ex => {
         ex.attempts_list = [];
+        if (ex.kind === "pdf") return;
         for (let n = 1; n <= ex.attempts; n++) {
           const s = await F.getDoc(F.doc(db, "exams", ex.id, "attempts", `${user.uid}_${n}`));
           if (!s.exists()) break;
@@ -94,6 +100,7 @@ export function initStudentExams(fb, user, data, h) {
       else if (list.length >= ex.attempts) hint = "استنفدت كل المحاولات.";
       else if (open) action = [list.length ? "محاولة جديدة" : "ابدأ الامتحان", () => startExam(ex)];
       const card = el("article", { className: "card" },
+        ...(ex.kind === "pdf" ? [el("span", { className: "badge" }, "ورقة PDF"), " "] : []),
         el("h3", {}, ex.title), el("p", { className: "muted" }, ex.description || ""),
         el("span", { className: "badge" }, `${ex.durationMin} دقيقة`), " ", el("span", { className: "badge" }, `${ex.qCount} سؤال`), " ", el("span", { className: "badge" }, `${ex.total} درجة`), " ", el("span", { className: "badge" }, `المحاولات ${list.length}/${ex.attempts}`),
         el("p", { className: "muted" }, `من ${fmt(ex.startAt)} إلى ${fmt(ex.endAt)}`));
@@ -139,7 +146,7 @@ export function initStudentExams(fb, user, data, h) {
       box.append(el("p", {}, `الدرجة: ${a.score} من ${a.total} - ${a.passed ? "ناجح" : "راسب"}`));
       items.forEach((q, i) => {
         const s = a.perQ ? a.perQ[q.id] : undefined;
-        box.append(el("article", { className: "card" }, el("h3", {}, `${i + 1}. ${q.text}`), el("p", { className: "muted" }, `درجتك: ${s === undefined ? "—" : s} من ${q.points}`), a.feedback && a.feedback[q.id] ? el("p", {}, "ملاحظة المعلم: " + a.feedback[q.id]) : ""));
+        box.append(el("article", { className: "card" }, el("h3", {}, qLabel(q, i)), el("p", { className: "muted" }, `درجتك: ${s === undefined ? "—" : s} من ${q.points}`), a.feedback && a.feedback[q.id] ? el("p", {}, "ملاحظة المعلم: " + a.feedback[q.id]) : ""));
       });
     } catch (e) { notice($("#rsNotice"), errMsg(e)); }
   }
@@ -155,22 +162,121 @@ export function initStudentExams(fb, user, data, h) {
     } catch (e) { notice($("#sxNotice"), errMsg(e)); }
   }
 
+  // امتحان ورقة PDF: الطالب بيقرأ الورقة ويدوس جنب أي سؤال يكتب إجابته في مكانها
+  async function openPdfExam(ex, att) {
+    const dlg = $("#exDialog"), box = $("#exPdfBox"), timer = $("#exTimer"), note = $("#exNote");
+    $("#exTitleD").textContent = ex.title;
+    notice(note, "");
+    const ref = F.doc(db, "exams", ex.id, "attempts", att.id);
+    const code = "KZ-" + String(ex.id || "").slice(-4).toUpperCase() + "-" + (att.n || 1);
+    const notes = Array.isArray(att.notes) ? att.notes.map(n => ({ ...n })) : [];
+    let dirty = false, ended = false, dispose = null;
+    const deadline = Math.min(msOf(att.startedAt) + ex.durationMin * 60000, msOf(ex.endAt));
+    $("#exQs").innerHTML = "";
+    box.innerHTML = ""; box.hidden = false;
+    box.append(el("p", { className: "pdf-hint" }, "دوس في أي مكان جنب السؤال واكتب إجابتك — الإجابة بتتحفظ لوحدها."));
+    const pages = new Map();
+
+    const drawNotes = n => {
+      const page = pages.get(n);
+      if (!page) return;
+      let layer = page.querySelector(".pdf-notes");
+      if (!layer) { layer = el("div", { className: "pdf-notes" }); page.append(layer); }
+      layer.innerHTML = "";
+      notes.filter(x => x.page === n).forEach(nt => {
+        const ta = el("textarea", { rows: 2, "aria-label": "إجابة" });
+        ta.value = nt.text || "";
+        ta.oninput = () => { nt.text = ta.value; dirty = true; };
+        const del = el("button", { type: "button", className: "pdf-note-del", "aria-label": "حذف الإجابة" }, "×");
+        del.onclick = () => { const k = notes.indexOf(nt); if (k > -1) notes.splice(k, 1); dirty = true; drawNotes(n); };
+        const wrap = el("div", { className: "pdf-note" });
+        wrap.style.top = (nt.y * 100) + "%";
+        if (nt.x > 0.45) wrap.style.right = ((1 - nt.x) * 100) + "%"; else wrap.style.left = (nt.x * 100) + "%";
+        wrap.append(ta, del);
+        layer.append(wrap);
+      });
+    };
+
+    dispose = mountPdf(box, ex.pdfUrl, { ...who, code }, {
+      keyboard: false,
+      errorText: "تعذر عرض ورقة الامتحان. جرّب تحديث الصفحة.",
+      onPage: (page, n) => {
+        pages.set(n, page);
+        page.style.cursor = "crosshair";
+        page.addEventListener("click", ev => {
+          if (ended) return;
+          if (ev.target.closest(".pdf-note")) return;
+          const r = page.getBoundingClientRect();
+          const x = Math.min(0.95, Math.max(0.02, (ev.clientX - r.left) / r.width));
+          const y = Math.min(0.96, Math.max(0.01, (ev.clientY - r.top) / r.height));
+          notes.push({ id: "n" + Date.now().toString(36), page: n, x, y, text: "" });
+          dirty = true; drawNotes(n);
+          const tas = page.querySelectorAll(".pdf-notes .pdf-note textarea");
+          if (tas.length) tas[tas.length - 1].focus();
+        });
+        drawNotes(n);
+      }
+    });
+
+    async function save() {
+      if (ended || !dirty) return;
+      dirty = false;
+      try { await F.updateDoc(ref, { notes }); } catch (e) { dirty = true; notice(note, "تعذر حفظ الإجابات: " + errMsg(e)); }
+    }
+    const auto = setInterval(save, 8000);
+    const onVis = () => { if (document.hidden && !ended) save(); };
+    document.addEventListener("visibilitychange", onVis);
+    function stop() {
+      ended = true; clearInterval(auto); clearInterval(tick);
+      document.removeEventListener("visibilitychange", onVis);
+      if (dispose) { dispose(); dispose = null; }
+      box.hidden = true; box.innerHTML = ""; pages.clear();
+    }
+    async function submit(byTimer) {
+      if (ended) return;
+      if (!byTimer && !confirm("تسليم ورقة الإجابات؟ مش هتقدر تعدّل بعد كده.")) return;
+      $("#exSubmit").disabled = true;
+      try {
+        await F.updateDoc(ref, { notes, status: "submitted", submittedAt: F.serverTimestamp() });
+        stop(); dlg.close();
+        notice($("#sxNotice"), byTimer ? "انتهى الوقت وتم تسليم إجاباتك تلقائيًا." : "تم تسليم ورقة الإجابات.", "success");
+        loadAll();
+      } catch (e) { $("#exSubmit").disabled = false; notice(note, "تعذر التسليم: " + errMsg(e)); }
+    }
+    const upd = () => {
+      const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+      timer.textContent = `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
+      if (left <= 0) submit(true);
+    };
+    const tick = setInterval(upd, 1000);
+    upd();
+    $("#exSubmit").disabled = false;
+    $("#exSubmit").onclick = () => submit(false);
+    $("#exLeave").onclick = async () => { await save(); stop(); dlg.close(); loadAll(); };
+    dlg.oncancel = e => e.preventDefault();
+    dlg.showModal();
+  }
+
   async function openExam(ex, att) {
+    if (ex.kind === "pdf") return openPdfExam(ex, att);
     notice($("#sxNotice"), "");
     let items;
     try {
       const snap = await F.getDocs(F.collection(db, "exams", ex.id, "items"));
       items = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.order - b.order);
     } catch (e) { return notice($("#sxNotice"), errMsg(e)); }
-    if (ex.shuffle) items = shuffled(items, att.id);
+    if (ex.shuffle && ex.kind !== "pdf") items = shuffled(items, att.id);
     const ref = F.doc(db, "exams", ex.id, "attempts", att.id);
     const ans = { ...(att.answers || {}) };
     let leaves = att.leaves || 0, dirty = false, ended = false, saving = null;
     const deadline = Math.min(msOf(att.startedAt) + ex.durationMin * 60000, msOf(ex.endAt));
     const dlg = $("#exDialog"), qbox = $("#exQs"), timer = $("#exTimer"), note = $("#exNote");
+    let examDispose = protectNode(qbox, who);
+    const pdfBox = $("#exPdfBox");
+    if (pdfBox) { pdfBox.hidden = true; pdfBox.innerHTML = ""; }
     $("#exTitleD").textContent = ex.title; qbox.innerHTML = ""; notice(note, "");
     items.forEach((q, i) => {
-      const card = el("article", { className: "card qcard" }, el("h3", {}, `${i + 1}. ${q.text}`), el("p", { className: "muted" }, `${QT[q.type] || ""} - ${q.points} درجة`));
+      const card = el("article", { className: "card qcard" }, el("h3", {}, qLabel(q, i)), el("p", { className: "muted" }, `${QT[q.type] || ""} - ${q.points} درجة`));
       const name = "q_" + q.id;
       const mark = () => { dirty = true; };
       if (q.type === "mcq") {
@@ -203,7 +309,7 @@ export function initStudentExams(fb, user, data, h) {
     const onUnload = e => { if (!ended) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", onUnload);
     const auto = setInterval(save, 10000);
-    const stop = () => { ended = true; clearInterval(auto); clearInterval(tick); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("beforeunload", onUnload); };
+    const stop = () => { ended = true; clearInterval(auto); clearInterval(tick); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("beforeunload", onUnload); if (examDispose) { examDispose(); examDispose = null; } if (pdfBox) { pdfBox.hidden = true; pdfBox.innerHTML = ""; } };
     async function submit(byTimer) {
       if (ended) return;
       if (!byTimer) {
@@ -307,6 +413,34 @@ export function initAdminExams(fb, perms, h) {
 
     // ---------- الامتحانات ----------
     const ef = $("#exForm"), en = $("#exAdminNotice"), elist = $("#exAdminList"), pick = $("#exPick");
+
+    // --- امتحان PDF: الملف بيترفع زي ما هو، والطالب يفتحه بصفحات عليها اسمه ورقمه ---
+    let pdfUrl = "", pdfName = "", pdfBusy = false;
+    const pdfIn = $("#ex-pdf"), pdfState = $("#exPdfState"), pdfProg = $("#exPdfProg"), pdfBar = $("#exPdfBar");
+    const PDF_HINT = pdfState ? pdfState.textContent : "";
+    const syncKind = () => {
+      const isPdf = $("#ex-kind").value === "pdf";
+      $("#exPdfWrap").hidden = !isPdf;
+      $("#exQWrap").hidden = isPdf || locked;
+      $("#exLock").hidden = !(locked && !isPdf);
+    };
+    $("#ex-kind").onchange = syncKind;
+    if (pdfIn) pdfIn.onchange = async () => {
+      const f = pdfIn.files && pdfIn.files[0];
+      if (!f) return;
+      notice(en, "");
+      if (!/\.pdf$/i.test(f.name) && f.type !== "application/pdf") { notice(en, "الملف لازم يكون PDF."); pdfIn.value = ""; return; }
+      if (!uploadReady()) { notice(en, uploadErrText(new Error("not-configured"))); pdfIn.value = ""; return; }
+      pdfBusy = true; pdfProg.hidden = false; pdfBar.style.width = "0%"; pdfState.textContent = "بيترفع: " + f.name;
+      try {
+        const out = await uploadToCloudinary(f, p => { pdfBar.style.width = p + "%"; });
+        pdfUrl = out.secure_url; pdfName = f.name;
+        pdfState.textContent = "تم رفع " + f.name + " — هيتحفظ مع الامتحان.";
+        notice(en, "تم رفع ملف الامتحان.", "success");
+      } catch (err) { pdfState.textContent = ""; pdfIn.value = ""; notice(en, uploadErrText(err)); }
+      finally { pdfBusy = false; pdfProg.hidden = true; }
+    };
+
     let draft = [];        // أسئلة الامتحان اللي بيتكتب دلوقتي
     let draftEdit = null;  // فهرس السؤال اللي بيتعدل في المحرر (null = سؤال جديد)
     let lastQ = null;      // آخر سؤال اتضاف، لزرار «سؤال زي اللي فات»
@@ -377,7 +511,7 @@ export function initAdminExams(fb, perms, h) {
         del.onclick = () => { draft.splice(i, 1); if (draftEdit === i) clearComposer(); else if (draftEdit !== null && draftEdit > i) draftEdit--; renderDraft(); };
         up.onclick = () => { if (i === 0) return; [draft[i - 1], draft[i]] = [draft[i], draft[i - 1]]; if (draftEdit === i) draftEdit = i - 1; else if (draftEdit === i - 1) draftEdit = i; renderDraft(); };
         down.onclick = () => { if (i === draft.length - 1) return; [draft[i + 1], draft[i]] = [draft[i], draft[i + 1]]; if (draftEdit === i) draftEdit = i + 1; else if (draftEdit === i + 1) draftEdit = i; renderDraft(); };
-        const kids = [el("h3", {}, `${i + 1}. ${q.text}`), el("span", { className: "badge" }, QT[q.type] || ""), " ", el("span", { className: "badge" }, q.points + " درجة")];
+        const kids = [el("h3", {}, qLabel(q, i)), el("span", { className: "badge" }, QT[q.type] || ""), " ", el("span", { className: "badge" }, q.points + " درجة")];
         if (q.type === "mcq" && q.options.length) kids.push(el("p", { className: "muted" }, "الاختيارات: " + q.options.join(" / ") + " — الصح: " + (q.options[q.correct] || "؟")));
         if (q.type === "tf") kids.push(el("p", { className: "muted" }, "الإجابة الصح: " + (q.correct ? "صح" : "خطأ")));
         if (!isAuto(q.type) && q.model) kids.push(el("p", { className: "muted" }, "النموذج: " + q.model));
@@ -436,12 +570,17 @@ export function initAdminExams(fb, perms, h) {
     const resetE = () => {
       editingE = null; locked = false; ef.reset();
       draft = []; draftEdit = null; lastQ = null; clearComposer();
+      pdfUrl = ""; pdfName = ""; pdfBusy = false;
+      if (pdfIn) pdfIn.value = "";
+      if (pdfState) pdfState.textContent = PDF_HINT;
+      if ($("#ex-total")) $("#ex-total").value = "";
+      $("#ex-kind").value = "quiz"; $("#ex-kind").disabled = false;
       // افتراضيًا: يبدأ دلوقتي، ويقفل بعد 30 يوم، ومنشور — عشان الإنشاء يبقى عنوان + أسئلة + حفظ
       $("#ex-start").value = toLocalInput(new Date());
       $("#ex-end").value = toLocalInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
       $("#ex-status").value = "published"; $("#ex-showres").checked = true;
       $("#exFormTitle").textContent = "امتحان جديد"; $("#exCancel").hidden = true;
-      $("#exQWrap").hidden = false; $("#exLock").hidden = true;
+      syncKind();
       renderPick(new Set()); renderDraft();
     };
     $("#exCancel").onclick = resetE;
@@ -467,7 +606,7 @@ export function initAdminExams(fb, perms, h) {
         };
         const acts = el("div", { className: "row-actions" }, edit);
         if (ex.status !== "published") acts.append(setSt("published", "نشر")); if (ex.status === "published") acts.append(setSt("draft", "إخفاء"), setSt("closed", "إغلاق")); if (ex.status === "closed") acts.append(setSt("draft", "إخفاء")); acts.append(del);
-        elist.append(el("article", { className: "card" }, el("h3", {}, ex.title), el("span", { className: "badge" }, ST[ex.status]), " ", el("span", { className: "badge" }, GRADES[ex.grade] || ""), " ", el("span", { className: "badge" }, `${ex.qCount} سؤال`), " ", el("span", { className: "badge" }, `${ex.total} درجة`), " ", el("span", { className: "badge" }, `${ex.durationMin} دقيقة`), " ", el("span", { className: "badge" }, `${ex.attempts} محاولة`), " ", el("span", { className: "badge" }, ex.showResults === false ? "الدرجة مخفية" : "الدرجة ظاهرة"), el("p", { className: "muted" }, `من ${fmt(ex.startAt)} إلى ${fmt(ex.endAt)}`), acts));
+        elist.append(el("article", { className: "card" }, el("h3", {}, ex.title), el("span", { className: "badge" }, ST[ex.status]), " ", el("span", { className: "badge" }, GRADES[ex.grade] || ""), " ", ...(ex.kind === "pdf" ? [el("span", { className: "badge" }, "ورقة PDF"), " "] : []), el("span", { className: "badge" }, `${ex.qCount} سؤال`), " ", el("span", { className: "badge" }, `${ex.total} درجة`), " ", el("span", { className: "badge" }, `${ex.durationMin} دقيقة`), " ", el("span", { className: "badge" }, `${ex.attempts} محاولة`), " ", el("span", { className: "badge" }, ex.showResults === false ? "الدرجة مخفية" : "الدرجة ظاهرة"), el("p", { className: "muted" }, `من ${fmt(ex.startAt)} إلى ${fmt(ex.endAt)}`), acts));
       });
     }
     async function editExam(ex) {
@@ -476,6 +615,11 @@ export function initAdminExams(fb, perms, h) {
       $("#ex-start").value = toLocalInput(ex.startAt.toDate()); $("#ex-end").value = toLocalInput(ex.endAt.toDate());
       $("#ex-dur").value = ex.durationMin; $("#ex-att").value = ex.attempts; $("#ex-pass").value = ex.passPercent;
       $("#ex-shuffle").checked = !!ex.shuffle; $("#ex-showres").checked = ex.showResults !== false; $("#ex-status").value = ex.status;
+      $("#ex-kind").value = ex.kind === "pdf" ? "pdf" : "quiz";
+      pdfUrl = ex.pdfUrl || ""; pdfName = ex.pdfName || ""; pdfBusy = false;
+      if (pdfIn) pdfIn.value = "";
+      if (pdfState) pdfState.textContent = pdfUrl ? ("الملف الحالي: " + (pdfName || "PDF") + " — لو رفعت ملف جديد هيستبدله.") : PDF_HINT;
+      if ($("#ex-total")) $("#ex-total").value = ex.kind === "pdf" && ex.total ? String(ex.total) : "";
       draft = []; draftEdit = null; lastQ = null; clearComposer();
       try {
         const has = await F.getDocs(F.query(F.collection(db, "exams", ex.id, "attempts"), F.limit(1)));
@@ -483,13 +627,14 @@ export function initAdminExams(fb, perms, h) {
         if (!locked) {
           const [items, ks] = await Promise.all([F.getDocs(F.collection(db, "exams", ex.id, "items")), F.getDoc(F.doc(db, "examKeys", ex.id))]);
           const keys = ks.exists() ? (ks.data().keys || {}) : {};
-          draft = items.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.order - b.order)
-            .map(q => ({ id: q.id, type: q.type, text: q.text, points: q.points, options: q.options || [], correct: keys[q.id] ? keys[q.id].correct : null, model: keys[q.id] ? (keys[q.id].model || "") : "" }));
+          const rows = items.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.order - b.order);
+          draft = ex.kind === "pdf" ? [] : rows.map(q => ({ id: q.id, type: q.type, text: q.text, points: q.points, options: q.options || [], correct: keys[q.id] ? keys[q.id].correct : null, model: keys[q.id] ? (keys[q.id].model || "") : "" }));
         }
       } catch (e) { notice(en, errMsg(e)); }
       renderPick(new Set(draft.map(q => q.id)));
       renderDraft();
-      $("#exQWrap").hidden = locked; $("#exLock").hidden = !locked;
+      $("#ex-kind").disabled = locked;
+      syncKind();
       $("#ex-title").focus();
     }
 
@@ -503,13 +648,29 @@ export function initAdminExams(fb, perms, h) {
       if (!(dur >= 1 && dur <= 600)) return notice(en, "مدة الامتحان بالدقائق (من 1 إلى 600).");
       if (!(att >= 1 && att <= 20)) return notice(en, "عدد المحاولات من 1 إلى 20.");
       if (!(pass >= 0 && pass <= 100)) return notice(en, "درجة النجاح نسبة مئوية من 0 إلى 100.");
-      const chosen = locked ? [] : draft.slice();
-      if (!locked && !chosen.length) return notice(en, "أضف سؤالًا واحدًا على الأقل.");
+      const kind = $("#ex-kind").value === "pdf" ? "pdf" : "quiz";
+      if (kind === "pdf") {
+        if (pdfBusy) return notice(en, "استنى رفع الملف يخلص.");
+        if (!pdfUrl) return notice(en, "ارفع ملف الامتحان (PDF) الأول.");
+      }
+      const exTotal = kind === "pdf" ? Math.max(0, Number($("#ex-total").value) || 0) : 0;
+      const noQuestions = locked || kind === "pdf";
+      const chosen = noQuestions ? [] : draft.slice();
+      if (!noQuestions && !chosen.length) return notice(en, "أضف سؤالًا واحدًا على الأقل.");
       try {
         const id = editingE || F.doc(F.collection(db, "exams")).id, old = exams.find(x => x.id === editingE);
-        const meta = { title: title.value.trim(), description: $("#ex-desc").value.trim(), grade: g, startAt: F.Timestamp.fromDate(start), endAt: F.Timestamp.fromDate(end), durationMin: dur, attempts: att, passPercent: pass, shuffle: $("#ex-shuffle").checked, showResults: $("#ex-showres").checked, status: $("#ex-status").value, createdAt: old ? old.createdAt : F.serverTimestamp() };
+        const meta = { title: title.value.trim(), description: $("#ex-desc").value.trim(), grade: g, kind, startAt: F.Timestamp.fromDate(start), endAt: F.Timestamp.fromDate(end), durationMin: dur, attempts: att, passPercent: pass, shuffle: $("#ex-shuffle").checked, showResults: $("#ex-showres").checked, status: $("#ex-status").value, createdAt: old ? old.createdAt : F.serverTimestamp() };
         const batch = F.writeBatch(db);
-        if (locked) { Object.assign(meta, { qCount: old.qCount, total: old.total }); batch.set(F.doc(db, "exams", id), meta); }
+        if (kind === "pdf") {
+          // ورقة PDF: الطالب بيحل عليها مباشرة والتصحيح يدوي
+          Object.assign(meta, { pdfUrl, pdfName: pdfName || "", shuffle: false, qCount: 0, total: exTotal });
+          batch.set(F.doc(db, "exams", id), meta);
+          if (editingE) {
+            (await F.getDocs(F.collection(db, "exams", id, "items"))).forEach(d => batch.delete(d.ref));
+            batch.delete(F.doc(db, "examKeys", id));
+          }
+        }
+        else if (locked) { Object.assign(meta, { qCount: old.qCount, total: old.total }); batch.set(F.doc(db, "exams", id), meta); }
         else {
           meta.qCount = chosen.length; meta.total = chosen.reduce((s, q) => s + q.points, 0);
           batch.set(F.doc(db, "exams", id), meta);
@@ -550,9 +711,72 @@ export function initAdminExams(fb, perms, h) {
     sel.onchange = () => loadAttempts(false);
     $("#rsRecalc").onclick = () => loadAttempts(true);
 
+    // امتحان ورقة PDF: المحاولات بتتصحح يدوي بعد ما تتفتح إجابات الطالب على الورقة
+    async function pdfAttempts(ex) {
+      tbl.innerHTML = ""; sum.textContent = ""; notice(rn, "");
+      try {
+        const as = await F.getDocs(F.collection(db, "exams", ex.id, "attempts"));
+        const atts = as.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.studentName || "").localeCompare(b.studentName || "", "ar") || a.n - b.n);
+        if (!atts.length) { tbl.append(el("p", { className: "empty" }, "لا توجد محاولات بعد.")); return; }
+        const gr = atts.filter(a => a.graded);
+        sum.textContent = `عدد المحاولات: ${atts.length} | تم تصحيحها: ${gr.length} | متوسط النسبة: ${gr.length && ex.total ? Math.round(gr.reduce((s, a) => s + (a.score || 0), 0) / gr.length / ex.total * 100) + "%" : "—"}`;
+        atts.forEach(a => {
+          const done = a.status === "submitted" || finished(a, ex);
+          const b = el("button", { type: "button", className: "btn ghost" }, done ? "مراجعة وتصحيح" : "لسه بيحل");
+          b.disabled = !done; b.onclick = () => reviewPdf(ex, a);
+          tbl.append(el("article", { className: "card" },
+            el("h3", {}, `${a.studentName || "طالب"} - المحاولة ${a.n}`),
+            el("p", {}, a.graded ? `${a.score} من ${a.total || ex.total || "—"} ${a.passed ? "ناجح" : "راسب"}` : done ? "تم التسليم، في انتظار التصحيح" : "جارية"),
+            el("p", { className: "muted" }, `عدد الإجابات المكتوبة: ${(a.notes || []).length}${a.submittedAt ? " | التسليم: " + fmt(a.submittedAt) : ""}`), b));
+        });
+      } catch (e) { notice(rn, errMsg(e)); }
+    }
+
+    function reviewPdf(ex, att) {
+      const dlg = $("#rvDialog"), box = $("#rvBody"), note = $("#rvNotice");
+      $("#rvTitle").textContent = `${att.studentName || "طالب"} - المحاولة ${att.n}`;
+      box.innerHTML = ""; notice(note, "");
+      const viewer = el("div", { className: "pdf-viewer" });
+      box.append(el("p", { className: "muted" }, "إجابات الطالب ظاهرة في مكانها على الورقة."), viewer);
+      const notes = Array.isArray(att.notes) ? att.notes : [];
+      mountPdf(viewer, ex.pdfUrl, { name: att.studentName || "طالب", phone: "" }, {
+        keyboard: false,
+        onPage: (page, n) => {
+          const layer = el("div", { className: "pdf-notes" }); page.append(layer);
+          notes.filter(x => x.page === n).forEach(x => {
+            const nb = el("div", { className: "pdf-note" });
+            nb.style.top = (x.y * 100) + "%";
+            if (x.x > 0.45) nb.style.right = ((1 - x.x) * 100) + "%"; else nb.style.left = (x.x * 100) + "%";
+            nb.append(el("div", { style: "white-space:pre-wrap;font-size:.9rem;line-height:1.5;padding:.15rem" }, x.text || "—"));
+            layer.append(nb);
+          });
+        }
+      });
+      const total = ex.total || att.total || 0;
+      const score = el("input", { type: "number", min: "0", step: "0.5", value: att.score != null ? String(att.score) : "", dir: "ltr", id: "rv-score" });
+      box.append(el("div", { className: "field" }, el("label", { htmlFor: "rv-score" }, `الدرجة من ${total || "—"}`), score));
+      $("#rvSave").onclick = async () => {
+        const v = Number(score.value);
+        if (score.value === "" || !(v >= 0)) return notice(note, "اكتب درجة صحيحة.");
+        if (total && v > total) return notice(note, `الدرجة أكبر من ${total}.`);
+        try {
+          await F.updateDoc(F.doc(db, "exams", ex.id, "attempts", att.id), {
+            score: v, total, graded: true, status: "submitted",
+            passed: total > 0 ? (v / total) * 100 >= (ex.passPercent || 0) : false,
+            gradedAt: F.serverTimestamp()
+          });
+          await logActivity(fb, "تصحيح محاولة PDF", `${att.studentName || ""} | ${ex.title}`);
+          dlg.close(); await loadAttempts(false); notice(rn, "تم حفظ التصحيح.", "success");
+        } catch (e) { notice(note, errMsg(e)); }
+      };
+      $("#rvClose").onclick = () => dlg.close();
+      dlg.showModal();
+    }
+
     async function loadAttempts(force) {
       tbl.innerHTML = ""; sum.textContent = ""; notice(rn, "");
       const ex = ctx && ctx.list.find(x => x.id === sel.value); if (!ex) return;
+      if (ex.kind === "pdf") return pdfAttempts(ex);
       try {
         const [as, ks, is] = await Promise.all([F.getDocs(F.collection(db, "exams", ex.id, "attempts")), F.getDoc(F.doc(db, "examKeys", ex.id)), F.getDocs(F.collection(db, "exams", ex.id, "items"))]);
         const keys = ks.exists() ? ks.data().keys : {};
@@ -599,8 +823,8 @@ export function initAdminExams(fb, perms, h) {
         let shown = "لم يجب";
         if (ans !== undefined && ans !== "") shown = q.type === "mcq" ? (q.options[ans] ?? "؟") : q.type === "tf" ? (ans ? "صح" : "خطأ") : String(ans);
         let right = q.type === "mcq" ? q.options[k.correct] : q.type === "tf" ? (k.correct ? "صح" : "خطأ") : (k.model || "لا توجد إجابة نموذجية");
-        const card = el("article", { className: "card" }, el("h3", {}, `${i + 1}. ${q.text}`), el("p", { className: "muted" }, `${QT[q.type]} - ${q.points} درجة`), el("p", { style: "white-space:pre-wrap" }, "إجابة الطالب: " + shown), el("p", { style: "white-space:pre-wrap" }, "الإجابة الصحيحة / النموذجية: " + right));
-        if (isAuto(q.type)) card.append(el("p", { className: "muted" }, `الدرجة التلقائية: ${a.perQ && a.perQ[q.id] !== undefined ? a.perQ[q.id] : "—"}`));
+        const card = el("article", { className: "card" }, el("h3", {}, qLabel(q, i)), el("p", { className: "muted" }, `${QT[q.type]} - ${q.points} درجة`), el("p", { style: "white-space:pre-wrap" }, "إجابة الطالب: " + shown), el("p", { style: "white-space:pre-wrap" }, "الإجابة الصحيحة / النموذجية: " + right));
+        if (isAuto(q.type) && k.correct !== null && k.correct !== undefined) card.append(el("p", { className: "muted" }, `الدرجة التلقائية: ${a.perQ && a.perQ[q.id] !== undefined ? a.perQ[q.id] : "—"}`));
         else {
           const cur = a.manual && a.manual[q.id] !== undefined ? a.manual[q.id] : "";
           const inp = el("input", { type: "number", min: 0, max: q.points, step: "0.5", value: cur, dir: "ltr", id: "rv_" + q.id, "aria-label": "درجة السؤال " + (i + 1) });
