@@ -135,6 +135,13 @@
         <form id="exForm" class="card" novalidate>
           <h2 id="exFormTitle">امتحان جديد</h2>
           <div class="field"><label for="ex-title">عنوان الامتحان</label><input id="ex-title" required><div class="err" id="ex-title-err"></div></div>
+          <div class="field"><label for="ex-kind">نوع الامتحان</label><select id="ex-kind"><option value="quiz">أسئلة داخل المنصة (اختيار من متعدد / صح وخطأ / مقالي)</option><option value="pdf">ورقة امتحان PDF — ترفعها زي ما هي</option></select></div>
+          <div id="exPdfWrap" hidden>
+            <div class="field"><label for="ex-pdf">ملف الامتحان (PDF)</label><input id="ex-pdf" type="file" accept="application/pdf,.pdf" class="file-input"></div>
+            <div class="up-progress" id="exPdfProg" hidden><span id="exPdfBar"></span></div>
+            <p class="muted" id="exPdfState">اختار ملف الـ PDF من موبايلك، وهو يترفع على طول. الطالب هيفتحه جوه المنصة بصفحات وعليه اسمه ورقمه، ومش هيتحمّل.</p>
+            <div class="field"><label for="ex-total">الدرجة الكلية للامتحان (اختياري)</label><input id="ex-total" type="number" min="0" step="0.5" dir="ltr"><p class="muted">الطالب بيدوس جنب أي سؤال على الورقة ويكتب إجابته، والإجابة بتتحفظ لوحدها. أنت بتفتح إجابات الطالب على الورقة من «النتائج» وتحدد الدرجة.</p></div>
+          </div>
           <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
             <div class="field"><label for="ex-grade">الصف المستهدف</label><select id="ex-grade"><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
             <div class="field"><label for="ex-dur">المدة (دقيقة)</label><input id="ex-dur" type="number" min="1" max="600" value="30" dir="ltr"></div>
