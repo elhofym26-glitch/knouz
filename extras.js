@@ -584,7 +584,7 @@ export function mountPdf(box, url, info = {}, opts = {}) {
   if (!box) return () => {};
   box.innerHTML = "";
   box.classList.add("pdf-viewer");
-  const disposeProtect = protectNode(box, { name: info.name, phone: info.phone, keyboard: opts.keyboard });
+  const disposeProtect = opts.protect === false ? function () {} : protectNode(box, { name: info.name, phone: info.phone, keyboard: opts.keyboard });
   const done = () => { box.classList.remove("pdf-viewer"); box.innerHTML = ""; disposeProtect(); };
   const u = safeUrl(url || "");
   if (!u) { box.append(el("p", { className: "notice error" }, opts.emptyText || "الملف مش متاح.")); return done; }
