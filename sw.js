@@ -3,7 +3,7 @@
    الطريقة: كل ملف من نفس الموقع بيتجاب من النت الأول (بحد أقصى 6 ثواني)،
    ولو النت قطع أو اتأخر بيرجع من الكاش. طلبات فايربيز والخطوط مش بتتخزن ولا بتتعرض. */
 
-var CACHE = "knouz-v6";
+var CACHE = "knouz-v7";
 var OFFLINE_HTML = "index.html";
 var CORE = [
   "./",
@@ -14,6 +14,7 @@ var CORE = [
   "extras.js",
   "exams.js",
   "content.js",
+  "videos.js",
   "firebase-config.js",
   "manifest.json",
   "icon-512.png",
@@ -89,7 +90,9 @@ self.addEventListener("fetch", function (event) {
   var url;
   try { url = new URL(request.url); } catch (e) { return; }
   // صورة شاشة الافتتاح على كلاوديناري: تتخزن عشان الافتتاح يشتغل من غير نت
+  // الفيديوهات مش بتتخزن هنا: المشغّل بيطلب أجزاء (Range) والكاش بيكسر التقديم، فبتتساب للنت مباشرة
   if (url.hostname === "res.cloudinary.com") {
+    if (url.pathname.indexOf("/image/upload/") === -1) return;
     event.respondWith(
       caches.match(request, { ignoreSearch: true }).then(function (hit) {
         return hit || fetch(request).then(function (res) {
