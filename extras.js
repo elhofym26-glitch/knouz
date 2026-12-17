@@ -492,4 +492,121 @@ export function initAdminExtras(fb, perms, h) {
   });
 }
 
-export { uploadToCloudinary, UPLOAD, mediaPreview };
+/* =====================================================================
+   حماية العرض: المحتوى المدفوع وامتحانات الـ PDF.
+   المتصفح مينفعش يمنع السكرين شوت ١٠٠٪، فبنعمل اللي يخليه مش مفيد:
+   علامة مائية باسم الطالب ورقمه، تضبيب لما الصفحة تخرج عن التركيز أو
+   الكيبورد يفتح، ومنع الكوبي والطباعة وقايمة الزر اليمين.
+   ===================================================================== */
+const WM_COUNT = 42;
+
+export function protectNode(box, info = {}) {
+  if (!box) return () => {};
+  const tag = [info.name, info.phone].filter(Boolean).join(" · ") || "كنوز";
+  box.classList.add("protected");
+  let wm = box.querySelector(":scope > .wm-layer");
+  if (!wm) { wm = document.createElement("div"); wm.className = "wm-layer"; wm.setAttribute("aria-hidden", "true"); box.append(wm); }
+  if (wm.dataset.tag !== tag) {
+    wm.dataset.tag = tag; wm.innerHTML = "";
+    for (let i = 0; i < WM_COUNT; i++) { const s = document.createElement("span"); s.textContent = tag; wm.append(s); }
+  }
+
+  const blur = () => box.classList.add("is-blurred");
+  const clear = () => box.classList.remove("is-blurred");
+  const onVis = () => { if (document.hidden) blur(); else clear(); };
+  const inField = t => !!(t && t.closest && t.closest("input, textarea, select"));
+  const stop = e => { if (inField(e.target)) return; e.preventDefault(); return false; };
+  const onKey = e => {
+    const k = (e.key || "").toLowerCase();
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (["c", "x", "s", "p", "a", "u"].indexOf(k) === -1) return;
+    if (inField(e.target)) return;
+    e.preventDefault();
+  };
+  let baseH = 0;
+  const vv = window.visualViewport;
+  const measure = () => { if (!box.classList.contains("is-blurred")) baseH = vv ? vv.height : window.innerHeight; };
+  const onResize = () => {
+    const h = vv ? vv.height : window.innerHeight;
+    if (!baseH) { baseH = h; return; }
+    if (h < baseH * 0.78) blur();
+    else if (!document.hidden) { clear(); measure(); }
+  };
+
+  box.addEventListener("contextmenu", stop);
+  box.addEventListener("copy", stop);
+  box.addEventListener("cut", stop);
+  box.addEventListener("dragstart", stop);
+  box.addEventListener("selectstart", stop);
+  box.addEventListener("keydown", onKey);
+  document.addEventListener("visibilitychange", onVis);
+  window.addEventListener("blur", blur);
+  window.addEventListener("focus", onVis);
+  window.addEventListener("beforeprint", blur);
+  window.addEventListener("afterprint", clear);
+  const watchKeyboard = info.keyboard !== false;
+  if (vv && watchKeyboard) { vv.addEventListener("resize", onResize); measure(); }
+
+  return function dispose() {
+    box.classList.remove("protected", "is-blurred");
+    if (wm && wm.parentNode) wm.remove();
+    box.removeEventListener("contextmenu", stop);
+    box.removeEventListener("copy", stop);
+    box.removeEventListener("cut", stop);
+    box.removeEventListener("dragstart", stop);
+    box.removeEventListener("selectstart", stop);
+    box.removeEventListener("keydown", onKey);
+    document.removeEventListener("visibilitychange", onVis);
+    window.removeEventListener("blur", blur);
+    window.removeEventListener("focus", onVis);
+    window.removeEventListener("beforeprint", blur);
+    window.removeEventListener("afterprint", clear);
+    if (vv && watchKeyboard) vv.removeEventListener("resize", onResize);
+  };
+}
+
+// رابط صفحة من ملف PDF مرفوع على كلاوديناري (كل صفحة صورة، مش الملف نفسه)
+export function pdfPageUrl(url, n) {
+  const u = safeUrl(url || "");
+  if (!u || u.indexOf("/image/upload/") === -1) return "";
+  return u.replace("/image/upload/", "/image/upload/pg_" + n + ",w_1400,q_auto,f_auto/");
+}
+
+// عرض ورقة امتحان PDF جوه المنصة: صفحات صور + علامة مائية، من غير أي رابط تحميل
+export function mountPdf(box, url, info = {}, opts = {}) {
+  if (!box) return () => {};
+  box.innerHTML = "";
+  box.classList.add("pdf-viewer");
+  const disposeProtect = protectNode(box, { name: info.name, phone: info.phone, keyboard: opts.keyboard });
+  const done = () => { box.classList.remove("pdf-viewer"); box.innerHTML = ""; disposeProtect(); };
+  const u = safeUrl(url || "");
+  if (!u) { box.append(el("p", { className: "notice error" }, opts.emptyText || "الملف مش متاح.")); return done; }
+  if (!pdfPageUrl(u, 1)) {
+    // ملف مش على كلاوديناري: بنعرضه في إطار من غير شريط أدوات (مش بنقدر نحّوله صور)
+    box.append(el("iframe", { src: u + "#toolbar=0&navpanes=0&scrollbar=0&view=FitH", title: opts.title || "الملف", referrerpolicy: "no-referrer" }));
+    return done;
+  }
+  const wrap = el("div", { className: "pdf-pages" });
+  box.append(wrap);
+  let n = 1, alive = true, stopped = false;
+  const maxPages = opts.maxPages || 60;
+  const next = () => {
+    if (!alive || stopped) return;
+    const pageNo = n;
+    const page = el("div", { className: "pdf-page" });
+    const img = el("img", { alt: "صفحة " + pageNo, loading: "lazy", decoding: "async" });
+    page.append(img);
+    img.onerror = () => {
+      stopped = true;
+      if (page.parentNode) page.remove();
+      if (pageNo === 1) wrap.append(el("p", { className: "notice error" }, opts.errorText || "تعذر عرض الملف. جرّب تحدّث الصفحة."));
+    };
+    img.onload = () => { n++; if (typeof opts.onPage === "function") { try { opts.onPage(page, pageNo); } catch (e) { console.error(e); } } if (n <= maxPages) next(); };
+    img.src = pdfPageUrl(u, pageNo);
+    wrap.append(page);
+  };
+  next();
+  return function () { alive = false; done(); };
+}
+
+export { uploadToCloudinary, uploadReady, uploadErrText, UPLOAD, mediaPreview };
