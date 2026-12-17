@@ -101,6 +101,41 @@
         <div id="lecAdminList" class="grid"></div>
       </div>
     </section>
+    <section class="sect" id="a-videos" data-title="الفيديوهات" hidden aria-labelledby="vidAH">
+      <h1 id="vidAH">الفيديوهات</h1>
+      <p id="vidNoPerm" class="empty" hidden>ليس لديك صلاحية الفيديوهات.</p>
+      <div id="vidPanel" hidden>
+        <div class="card">
+          <h2>أضف فيديو</h2>
+          <p class="muted">زي القصص بالظبط: اختار الفيديو من موبايلك، اكتب العنوان، اختار الصف — وأول ما يترفع هينزل تحت في القايمة على طول، وتقدر تنشره أو تخفيه من الزرار اللي على الفيديو نفسه.</p>
+          <div class="row-actions">
+            <button class="btn" type="button" id="vdOpen">ارفع فيديو من موبايلك</button>
+            <button class="btn ghost" type="button" id="vdOpenYt">أو ضيف رابط YouTube</button>
+          </div>
+        </div>
+        <div id="vidNotice2" class="notice" role="status"></div>
+        <h2>الفيديوهات</h2>
+        <div id="vidAdminList" class="grid"></div>
+      </div>
+      <dialog id="vdDialog" class="video-dialog" aria-labelledby="vdDialogTitle">
+        <form id="vdForm" novalidate>
+          <h2 id="vdDialogTitle">ارفع فيديو</h2>
+          <div class="field"><label for="vd-file">الفيديو من موبايلك (حتى ١٠٠ ميجا)</label><input id="vd-file" type="file" accept="video/*" class="file-input"><p class="muted up-state" id="vd-file-state"></p></div>
+          <div class="field"><label for="vd-title">العنوان</label><input id="vd-title" maxlength="120" required><div class="err" id="vd-title-err"></div></div>
+          <div class="field"><label for="vd-grade">مين يشوفه؟</label><select id="vd-grade"><option value="all">كل الطلبة</option><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
+          <div class="field"><label for="vd-yt">أو رابط YouTube (بدل الملف)</label><input id="vd-yt" type="url" dir="ltr" placeholder="https://youtu.be/..."><div class="err" id="vd-yt-err"></div><p class="muted">لو الفيديو أطول من ١٠٠ ميجا ارفعه على YouTube «غير مدرج» وحط الرابط هنا.</p></div>
+          <div class="field"><label for="vd-desc">وصف (اختياري)</label><textarea id="vd-desc" rows="2"></textarea></div>
+          <details>
+            <summary class="muted">إعدادات إضافية</summary>
+            <div class="field"><label for="vd-order">الترتيب (الأصغر يظهر الأول)</label><input id="vd-order" type="number" min="1" value="1" dir="ltr"></div>
+            <label class="check"><input type="checkbox" id="vd-wm" checked> علامة مائية باسم الطالب على الفيديو</label>
+          </details>
+          <div id="vd-progress" class="up-progress" hidden><span id="vd-bar"></span></div>
+          <div id="vidNotice3" class="notice" role="status"></div>
+          <div class="row-actions"><button class="btn" type="submit" id="vdGo">ارفع وانشر</button><button class="btn ghost" type="button" id="vdCancel">إلغاء</button></div>
+        </form>
+      </dialog>
+    </section>
     <section class="sect" id="a-homework" data-title="الواجبات" hidden aria-labelledby="hwAH">
       <h1 id="hwAH">الواجبات</h1>
       <p id="hwNoPerm" class="empty" hidden>ليس لديك صلاحية الواجبات.</p>
@@ -143,6 +178,7 @@
             <div class="row-actions"><button class="btn ghost" type="button" id="ex-pdf-extract">حوّل الورقة لأسئلة تاني</button></div>
             <div class="field"><label for="ex-total">الدرجة الكلية للامتحان (اختياري)</label><input id="ex-total" type="number" min="0" step="0.5" dir="ltr"><p class="muted">الطالب بيدوس جنب أي سؤال على الورقة ويكتب إجابته، والإجابة بتتحفظ لوحدها. أنت بتفتح إجابات الطالب على الورقة من «النتائج» وتحدد الدرجة.</p></div>
           </div>
+          <details class="adv" id="exPdfPeek" hidden><summary>شوف ورقة الـ PDF (لو محتاج تكتب أسئلتها بإيدك)</summary><div id="exPdfPages"></div></details>
           <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
             <div class="field"><label for="ex-grade">الصف المستهدف</label><select id="ex-grade"><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
             <div class="field"><label for="ex-dur">المدة (دقيقة)</label><input id="ex-dur" type="number" min="1" max="600" value="30" dir="ltr"></div>
@@ -359,6 +395,7 @@ setTimeout(function () {
       <label for="up-sect">ينشر فين؟</label>
       <select id="up-sect">
         <option value="stories">قصص</option>
+        <option value="videos">فيديوهات</option>
         <option value="notifs">إشعار للطلاب</option>
       </select>
     </div>
