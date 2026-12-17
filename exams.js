@@ -451,11 +451,37 @@ export function initAdminExams(fb, perms, h) {
       try {
         const out = await uploadToCloudinary(f, p => { pdfBar.style.width = p + "%"; });
         pdfUrl = out.secure_url; pdfName = f.name;
-        pdfState.textContent = "تم رفع " + f.name + " — هيتحفظ مع الامتحان.";
-        notice(en, "تم رفع ملف الامتحان.", "success");
+        pdfState.textContent = "تم رفع " + f.name + ".";
+        notice(en, "تم رفع ملف الامتحان. بيفكك الأسئلة...", "success");
       } catch (err) { pdfState.textContent = ""; pdfIn.value = ""; notice(en, uploadErrText(err)); }
       finally { pdfBusy = false; pdfProg.hidden = true; }
+      if (pdfUrl) await runExtract(f);
     };
+
+    // تفكيك الورقة لأسئلة حقيقية (اختيار من متعدد / مقالي) — المدرس بيراجعها بعد كده
+    async function runExtract(file) {
+      if (!file) { notice(en, "ارفع ملف الـ PDF الأول."); return; }
+      notice(en, "");
+      pdfState.textContent = "بيفكك الورقة ويقرا الأسئلة...";
+      try {
+        const mod = await import("./extract.js");
+        const out = await mod.extractQuestions(file, p => { pdfState.textContent = "بيفكك الورقة... " + p + "%"; });
+        if (!out.questions.length) {
+          pdfState.textContent = "الورقة اتقرت، لكن مفيش أسئلة اتعرّفت عليها.";
+          notice(en, "مفيش أسئلة اتقروا من الورقة" + (out.pagesWithText < out.pagesTotal ? " (في " + (out.pagesTotal - out.pagesWithText) + " صفحة صور مش نص)" : "") + ". اكتب الأسئلة بإيدك من «أضف سؤال» تحت.");
+          return;
+        }
+        out.questions.forEach(q => draft.push({ id: newQid(), type: q.type, text: q.text, options: q.options || [], points: q.type === "mcq" ? 1 : 3, correct: null, model: "" }));
+        $("#ex-kind").value = "quiz"; syncKind(); renderDraft();
+        const mcq = out.questions.filter(q => q.type === "mcq").length;
+        pdfState.textContent = "اتقرأ " + out.questions.length + " سؤال (" + mcq + " اختيار من متعدد).";
+        notice(en, "تم تحويل الورقة لأسئلة: " + out.questions.length + " سؤال. راجع النص، وعلّم الإجابة الصح لكل سؤال اختيار عشان يتصحح لوحده." + (out.pagesWithText < out.pagesTotal ? " ملاحظة: " + (out.pagesTotal - out.pagesWithText) + " صفحة صور مش نص — أسئلتها تتكتب بإيدك." : ""), "success");
+      } catch (e) {
+        pdfState.textContent = "";
+        notice(en, "تعذر تفكيك الورقة (" + ((e && e.message) || "خطأ") + "). تقدر تكتب الأسئلة بإيدك.");
+      }
+    }
+    if ($("#ex-pdf-extract")) $("#ex-pdf-extract").onclick = () => runExtract(pdfIn && pdfIn.files && pdfIn.files[0]);
 
     let draft = [];        // أسئلة الامتحان اللي بيتكتب دلوقتي
     let draftEdit = null;  // فهرس السؤال اللي بيتعدل في المحرر (null = سؤال جديد)
@@ -528,7 +554,14 @@ export function initAdminExams(fb, perms, h) {
         up.onclick = () => { if (i === 0) return; [draft[i - 1], draft[i]] = [draft[i], draft[i - 1]]; if (draftEdit === i) draftEdit = i - 1; else if (draftEdit === i - 1) draftEdit = i; renderDraft(); };
         down.onclick = () => { if (i === draft.length - 1) return; [draft[i + 1], draft[i]] = [draft[i], draft[i + 1]]; if (draftEdit === i) draftEdit = i + 1; else if (draftEdit === i + 1) draftEdit = i; renderDraft(); };
         const kids = [el("h3", {}, qLabel(q, i)), el("span", { className: "badge" }, QT[q.type] || ""), " ", el("span", { className: "badge" }, q.points + " درجة")];
-        if (q.type === "mcq" && q.options.length) kids.push(el("p", { className: "muted" }, "الاختيارات: " + q.options.join(" / ") + " — الصح: " + (q.options[q.correct] || "؟")));
+        if (q.type === "mcq" && q.options.length) {
+          kids.push(el("p", { className: "muted" }, "الاختيارات: " + q.options.join(" / ")));
+          const sel = el("select", { "aria-label": "الإجابة الصح للسؤال " + (i + 1) });
+          sel.append(el("option", { value: "" }, "الإجابة الصح: بدون تصحيح تلقائي"));
+          q.options.forEach((o, k) => sel.append(el("option", { value: String(k), selected: q.correct === k }, o)));
+          sel.onchange = () => { q.correct = sel.value === "" ? null : Number(sel.value); };
+          kids.push(el("div", { className: "field" }, sel));
+        }
         if (q.type === "tf") kids.push(el("p", { className: "muted" }, "الإجابة الصح: " + (q.correct ? "صح" : "خطأ")));
         if (!isAuto(q.type) && q.model) kids.push(el("p", { className: "muted" }, "النموذج: " + q.model));
         kids.push(el("div", { className: "row-actions" }, up, down, edit, del));
@@ -675,7 +708,7 @@ export function initAdminExams(fb, perms, h) {
       if (!noQuestions && !chosen.length) return notice(en, "أضف سؤالًا واحدًا على الأقل.");
       try {
         const id = editingE || F.doc(F.collection(db, "exams")).id, old = exams.find(x => x.id === editingE);
-        const meta = { title: title.value.trim(), description: $("#ex-desc").value.trim(), grade: g, kind, startAt: F.Timestamp.fromDate(start), endAt: F.Timestamp.fromDate(end), durationMin: dur, attempts: att, passPercent: pass, shuffle: $("#ex-shuffle").checked, showResults: $("#ex-showres").checked, status: $("#ex-status").value, createdAt: old ? old.createdAt : F.serverTimestamp() };
+        const meta = { title: title.value.trim(), description: $("#ex-desc").value.trim(), grade: g, kind, ...(pdfUrl ? { pdfUrl, pdfName: pdfName || "" } : {}), startAt: F.Timestamp.fromDate(start), endAt: F.Timestamp.fromDate(end), durationMin: dur, attempts: att, passPercent: pass, shuffle: $("#ex-shuffle").checked, showResults: $("#ex-showres").checked, status: $("#ex-status").value, createdAt: old ? old.createdAt : F.serverTimestamp() };
         const batch = F.writeBatch(db);
         if (kind === "pdf") {
           // ورقة PDF: الطالب بيحل عليها مباشرة والتصحيح يدوي
