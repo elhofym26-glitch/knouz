@@ -63,14 +63,14 @@ export async function extractQuestions(file, onProgress) {
   const buf = new Uint8Array(await file.arrayBuffer());
   const doc = await pdfjs.getDocument({ data: buf, useSystemFonts: true }).promise;
   const pages = [];
-  let withText = 0;
+  const imagePages = [];
   for (let p = 1; p <= doc.numPages; p++) {
     const tc = await (await doc.getPage(p)).getTextContent();
     const lines = linesFromItems(tc.items);
-    if (lines.some(l => l.replace(/\s/g, "").length > 2)) withText++;
+    if (!lines.some(l => l.replace(/\s/g, "").length > 2)) imagePages.push(p);
     pages.push(lines);
     if (onProgress) onProgress(Math.round((p / doc.numPages) * 100));
   }
   const questions = parseQuestions(pages).map((q, i) => ({ ...q, n: i + 1 }));
-  return { questions, pagesTotal: doc.numPages, pagesWithText: withText };
+  return { questions, pagesTotal: doc.numPages, pagesWithText: doc.numPages - imagePages.length, imagePages };
 }
