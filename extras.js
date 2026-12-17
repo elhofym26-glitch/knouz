@@ -362,6 +362,13 @@ function initAdminUploader(fb, perms, h) {
       const sect = sectIn.value, body = bodyIn.value.trim();
       if (sect === "notifs") {
         await F.addDoc(F.collection(db, "notifications"), { title, body: body || title, url: out.secure_url, target: $("#up-aud").value || "all", createdBy: fb.auth.currentUser.uid, createdAt: F.serverTimestamp() });
+      } else if (sect === "videos") {
+        // فيديو: بينزل في قسم الفيديوهات على طول، والطالب بيتفرّج عليه جوه المنصة
+        const mod = await import("./videos.js");
+        await mod.createVideoFromUpload(fb, {
+          title, description: body, grade: $("#up-aud").value || "all", out,
+          notify: n => notifyStudents(fb, n)
+        });
       } else {
         await F.addDoc(F.collection(db, "library"), {
           title, category: STORIES_CAT,
