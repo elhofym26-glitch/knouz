@@ -8,6 +8,22 @@ const isAuto = t => t === "mcq" || t === "tf";
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; };
 // عنوان السؤال: للامتحانات اللي أسئلتها في ورقة PDF مفيش نص، فنكتب رقم السؤال بس
 const qLabel = (q, i) => (q && q.text && q.text.trim()) ? `${i + 1}. ${q.text}` : `السؤال ${i + 1}`;
+// إجابات ورقة الـPDF بتتخزن جوه نفس حقل answers اللي المنصة بتستخدمه في كل الامتحانات،
+// وكل إجابة سطر JSON — نفس شكل الإجابات المسموح في قواعد Firestore بالظبط
+const pdfNotesOf = att => {
+  const a = (att && att.answers) || {};
+  return Object.keys(a).map(id => {
+    let v = a[id];
+    if (typeof v === "string") { try { v = JSON.parse(v); } catch (e) { return null; } }
+    if (!v || typeof v !== "object") return null;
+    return { id, page: Number(v.page) || 1, x: Number(v.x) || 0, y: Number(v.y) || 0, text: String(v.text || "") };
+  }).filter(Boolean).sort((a1, b1) => (a1.page - b1.page) || (a1.y - b1.y));
+};
+const pdfAnswers = notes => {
+  const o = {};
+  notes.forEach(n => { o[n.id] = JSON.stringify({ page: n.page, x: n.x, y: n.y, text: n.text || "" }); });
+  return o;
+};
 const fmt = ts => ts && ts.toDate ? ts.toDate().toLocaleString("ar-EG") : "";
 const pad = n => String(n).padStart(2, "0");
 const toLocalInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -169,7 +185,7 @@ export function initStudentExams(fb, user, data, h) {
     notice(note, "");
     const ref = F.doc(db, "exams", ex.id, "attempts", att.id);
     const code = "KZ-" + String(ex.id || "").slice(-4).toUpperCase() + "-" + (att.n || 1);
-    const notes = Array.isArray(att.notes) ? att.notes.map(n => ({ ...n })) : [];
+    const notes = pdfNotesOf(att);
     let dirty = false, ended = false, dispose = null;
     const deadline = Math.min(msOf(att.startedAt) + ex.durationMin * 60000, msOf(ex.endAt));
     $("#exQs").innerHTML = "";
@@ -221,7 +237,7 @@ export function initStudentExams(fb, user, data, h) {
     async function save() {
       if (ended || !dirty) return;
       dirty = false;
-      try { await F.updateDoc(ref, { notes }); } catch (e) { dirty = true; notice(note, "تعذر حفظ الإجابات: " + errMsg(e)); }
+      try { await F.updateDoc(ref, { answers: pdfAnswers(notes), leaves: att.leaves || 0 }); } catch (e) { dirty = true; notice(note, "تعذر حفظ الإجابات: " + errMsg(e)); }
     }
     const auto = setInterval(save, 8000);
     const onVis = () => { if (document.hidden && !ended) save(); };
@@ -237,7 +253,7 @@ export function initStudentExams(fb, user, data, h) {
       if (!byTimer && !confirm("تسليم ورقة الإجابات؟ مش هتقدر تعدّل بعد كده.")) return;
       $("#exSubmit").disabled = true;
       try {
-        await F.updateDoc(ref, { notes, status: "submitted", submittedAt: F.serverTimestamp() });
+        await F.updateDoc(ref, { answers: pdfAnswers(notes), leaves: att.leaves || 0, status: "submitted", submittedAt: F.serverTimestamp() });
         stop(); dlg.close();
         notice($("#sxNotice"), byTimer ? "انتهى الوقت وتم تسليم إجاباتك تلقائيًا." : "تم تسليم ورقة الإجابات.", "success");
         loadAll();
@@ -727,7 +743,7 @@ export function initAdminExams(fb, perms, h) {
           tbl.append(el("article", { className: "card" },
             el("h3", {}, `${a.studentName || "طالب"} - المحاولة ${a.n}`),
             el("p", {}, a.graded ? `${a.score} من ${a.total || ex.total || "—"} ${a.passed ? "ناجح" : "راسب"}` : done ? "تم التسليم، في انتظار التصحيح" : "جارية"),
-            el("p", { className: "muted" }, `عدد الإجابات المكتوبة: ${(a.notes || []).length}${a.submittedAt ? " | التسليم: " + fmt(a.submittedAt) : ""}`), b));
+            el("p", { className: "muted" }, `عدد الإجابات المكتوبة: ${pdfNotesOf(a).length}${a.submittedAt ? " | التسليم: " + fmt(a.submittedAt) : ""}`), b));
         });
       } catch (e) { notice(rn, errMsg(e)); }
     }
@@ -738,7 +754,7 @@ export function initAdminExams(fb, perms, h) {
       box.innerHTML = ""; notice(note, "");
       const viewer = el("div", { className: "pdf-viewer" });
       box.append(el("p", { className: "muted" }, "إجابات الطالب ظاهرة في مكانها على الورقة."), viewer);
-      const notes = Array.isArray(att.notes) ? att.notes : [];
+      const notes = pdfNotesOf(att);
       mountPdf(viewer, ex.pdfUrl, { name: att.studentName || "طالب", phone: "" }, {
         keyboard: false,
         onPage: (page, n) => {
