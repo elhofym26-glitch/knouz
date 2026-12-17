@@ -74,7 +74,6 @@ export function initStudentExams(fb, user, data, h) {
       exams = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => msOf(b.startAt) - msOf(a.startAt));
       await Promise.all(exams.map(async ex => {
         ex.attempts_list = [];
-        if (ex.kind === "pdf") return;
         for (let n = 1; n <= ex.attempts; n++) {
           const s = await F.getDoc(F.doc(db, "exams", ex.id, "attempts", `${user.uid}_${n}`));
           if (!s.exists()) break;
@@ -171,11 +170,22 @@ export function initStudentExams(fb, user, data, h) {
   async function startExam(ex) {
     const n = ex.attempts_list.length + 1, ref = F.doc(db, "exams", ex.id, "attempts", `${user.uid}_${n}`);
     notice($("#sxNotice"), "");
+    const resume = async () => {
+      const again = await F.getDoc(ref);
+      if (!again.exists()) return false;
+      await openExam(ex, { id: again.id, ...again.data() });
+      return true;
+    };
     try {
+      // لو المحاولة موجودة بالفعل (مثلًا الطالب خرج ورجع) نكمّلها بدل ما نكتب فوقها
+      if (await resume()) return;
       await F.setDoc(ref, { uid: user.uid, studentName: data.fullName || "", n, status: "in_progress", startedAt: F.serverTimestamp(), answers: {}, leaves: 0 });
       const s = await F.getDoc(ref);
       await openExam(ex, { id: s.id, ...s.data() });
-    } catch (e) { notice($("#sxNotice"), errMsg(e)); }
+    } catch (e) {
+      try { if (await resume()) return; } catch (e2) {}
+      notice($("#sxNotice"), errMsg(e));
+    }
   }
 
   // امتحان ورقة PDF: الطالب بيقرأ الورقة ويدوس جنب أي سؤال يكتب إجابته في مكانها
@@ -274,7 +284,18 @@ export function initStudentExams(fb, user, data, h) {
   }
 
   async function openExam(ex, att) {
-    if (ex.kind === "pdf") return openPdfExam(ex, att);
+    // ورقة الـPDF للمدرس بس (معاينة ومراجعة). الطالب بيمتحن بالأسئلة اللي اتفككت، بواجهة سؤال-بسؤال.
+    if (ex.kind === "pdf") {
+      let hasItems = false;
+      try {
+        const s0 = await F.getDocs(F.query(F.collection(db, "exams", ex.id, "items"), F.limit(1)));
+        hasItems = !s0.empty;
+      } catch (e0) { hasItems = false; }
+      if (!hasItems) {
+        notice($("#sxNotice"), "الامتحان لسه بيتجهّز — المدرس بيفكك ورقة الأسئلة. جرّب تاني بعد شوية.");
+        return;
+      }
+    }
     notice($("#sxNotice"), "");
     let items;
     try {
@@ -873,7 +894,8 @@ export function initAdminExams(fb, perms, h) {
       const viewer = el("div", { className: "pdf-viewer" });
       box.append(el("p", { className: "muted" }, "إجابات الطالب ظاهرة في مكانها على الورقة."), viewer);
       const notes = pdfNotesOf(att);
-      mountPdf(viewer, ex.pdfUrl, { name: att.studentName || "طالب", phone: "" }, {
+      mountPdf(viewer, ex.pdfUrl, {}, {
+        protect: false,
         keyboard: false,
         onPage: (page, n) => {
           const layer = el("div", { className: "pdf-notes" }); page.append(layer);
