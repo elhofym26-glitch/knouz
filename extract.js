@@ -35,7 +35,7 @@ export function parseQuestions(pages) {
   const push = () => { if (cur && cur.text.length >= 3) out.push(cur); cur = null; };
   for (const lines of pages) {
     for (const raw of lines) {
-      const line = normDigits(raw).replace(/[.·…_]{3,}/g, " ").replace(/\s+/g, " ").trim();
+      const line = normDigits(raw).normalize("NFKC").replace(/[.·…_]{3,}/g, " ").replace(/\s+/g, " ").trim();
       if (!line) continue;
       if (/^[\s.·…_\-–—]+$/.test(line)) continue;
       const m = line.match(/^[-–]?\s*(\d{1,3})\s*[-–.)]\s*(.*)$/) || line.match(/^(\d{1,3})\s*[-–.)]?\s*(.+)$/);
