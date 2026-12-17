@@ -1,6 +1,6 @@
 // المرحلة 5: بنك الأسئلة + الامتحانات + التصحيح + النتائج.
 // ملاحظة أمان: مفاتيح الإجابات (examKeys) لا يقرأها الطالب أبدًا. التصحيح يتم من حساب الأدمن (الخطة المجانية بدون سيرفر).
-import { protectNode, mountPdf, uploadToCloudinary, uploadReady, uploadErrText } from "./extras.js";
+import { protectNode, mountPdf, pdfPageUrl, uploadToCloudinary, uploadReady, uploadErrText } from "./extras.js";
 
 const QT = { mcq: "اختيار من متعدد", tf: "صح وخطأ", essay: "مقالي", irab: "إعراب" };
 const ST = { draft: "مخفي", published: "منشور", closed: "مغلق" };
@@ -291,29 +291,91 @@ export function initStudentExams(fb, user, data, h) {
     const pdfBox = $("#exPdfBox");
     if (pdfBox) { pdfBox.hidden = true; pdfBox.innerHTML = ""; }
     $("#exTitleD").textContent = ex.title; qbox.innerHTML = ""; notice(note, "");
-    items.forEach((q, i) => {
-      const card = el("article", { className: "card qcard" }, el("h3", {}, qLabel(q, i)), el("p", { className: "muted" }, `${QT[q.type] || ""} - ${q.points} درجة`));
-      const name = "q_" + q.id;
-      const mark = () => { dirty = true; };
+    // ===== واجهة سؤال واحد في الشاشة =====
+    const LET = ["أ", "ب", "ج", "د", "هـ", "و"];
+    const answered = q => ans[q.id] !== undefined && ans[q.id] !== "";
+    let idx = 0;
+
+    const progress = el("div", { className: "q-progress" }, el("div", { className: "q-bar" }, el("span", {})), el("span", { className: "q-pct" }, "0%"));
+    const single = el("div", { className: "q-single" });
+    const prevBtn = el("button", { type: "button", className: "btn ghost" }, "السابق");
+    const nextBtn = el("button", { type: "button", className: "btn" }, "التالي");
+    const nav = el("div", { className: "q-nav" }, prevBtn, nextBtn);
+    const jumpGrid = el("div", { className: "q-grid" });
+    const jumpWrap = el("details", { className: "q-panel" }, el("summary", {}, "الانتقال المباشر"), jumpGrid);
+    const prevList = el("div", { className: "q-preview" });
+    const prevWrap = el("details", { className: "q-panel" }, el("summary", {}, "المعاينة"), prevList);
+    qbox.append(progress, single, nav, jumpWrap, prevWrap);
+
+    function paintCounts() {
+      const done = items.filter(answered).length;
+      const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+      progress.querySelector(".q-bar span").style.width = pct + "%";
+      progress.querySelector(".q-pct").textContent = pct + "%";
+      jumpGrid.innerHTML = "";
+      items.forEach((q, i) => {
+        const b = el("button", { type: "button", className: "qdot" + (i === idx ? " is-now" : "") + (answered(q) ? " is-done" : "") }, String(i + 1));
+        b.onclick = () => { idx = i; paint(); };
+        jumpGrid.append(b);
+      });
+      prevList.innerHTML = "";
+      items.forEach((q, i) => {
+        let txt = "لم يتم اختيار إجابة";
+        if (q.type === "essay") txt = answered(q) ? "مكتوب" : "لسه فاضي";
+        else if (answered(q)) txt = q.type === "tf" ? (ans[q.id] ? "صح" : "خطأ") : (LET[ans[q.id]] || String(Number(ans[q.id]) + 1));
+        const row = el("button", { type: "button", className: "q-prow" + (answered(q) ? " is-done" : "") },
+          el("span", {}, "سؤال " + (i + 1)), el("span", { className: "q-pval" }, txt));
+        row.onclick = () => { idx = i; paint(); };
+        prevList.append(row);
+      });
+    }
+
+    function paint() {
+      const q = items[idx];
+      if (!q) return;
+      single.innerHTML = "";
+      single.append(el("div", { className: "q-head" },
+        el("span", { className: "q-count" }, "السؤال " + (idx + 1) + " من " + items.length),
+        el("span", { className: "badge" }, QT[q.type] || ""),
+        el("span", { className: "badge" }, (q.points || 0) + " درجة")));
+      if (q.text) single.append(el("h3", { className: "q-text" }, q.text));
       if (q.type === "mcq") {
-        q.options.forEach((o, k) => {
-          const r = el("input", { type: "radio", name, value: String(k), checked: ans[q.id] === k });
-          r.onchange = () => { ans[q.id] = k; mark(); };
-          card.append(el("label", { className: "check" }, r, " " + o));
+        const box = el("div", { className: "q-opts" });
+        (q.options || []).forEach((o, k) => {
+          const b = el("button", { type: "button", className: "opt" + (ans[q.id] === k ? " is-on" : "") },
+            el("span", { className: "opt-l" }, LET[k] || String(k + 1)), el("span", { className: "opt-t" }, o));
+          b.onclick = () => { ans[q.id] = k; dirty = true; paint(); };
+          box.append(b);
         });
+        single.append(box);
       } else if (q.type === "tf") {
-        [[true, "صح"], [false, "خطأ"]].forEach(([v, t]) => {
-          const r = el("input", { type: "radio", name, checked: ans[q.id] === v });
-          r.onchange = () => { ans[q.id] = v; mark(); };
-          card.append(el("label", { className: "check" }, r, " " + t));
+        const box = el("div", { className: "q-opts" });
+        [[true, "صح", "✓"], [false, "خطأ", "✕"]].forEach(([v, t, mark]) => {
+          const b = el("button", { type: "button", className: "opt" + (ans[q.id] === v ? " is-on" : "") },
+            el("span", { className: "opt-l" }, mark), el("span", { className: "opt-t" }, t));
+          b.onclick = () => { ans[q.id] = v; dirty = true; paint(); };
+          box.append(b);
         });
+        single.append(box);
       } else {
-        const t = el("textarea", { rows: 4, value: typeof ans[q.id] === "string" ? ans[q.id] : "", "aria-label": "إجابة السؤال " + (i + 1) });
-        t.oninput = () => { ans[q.id] = t.value; mark(); };
-        card.append(t);
+        const t = el("textarea", { rows: 5, className: "q-answer", "aria-label": "إجابة السؤال " + (idx + 1) });
+        t.value = typeof ans[q.id] === "string" ? ans[q.id] : "";
+        t.oninput = () => { ans[q.id] = t.value; dirty = true; paintCounts(); };
+        single.append(t);
       }
-      qbox.append(card);
-    });
+      if (answered(q)) {
+        const clear = el("button", { type: "button", className: "btn ghost q-clear" }, "مسح الإجابة");
+        clear.onclick = () => { delete ans[q.id]; dirty = true; paint(); };
+        single.append(clear);
+      }
+      prevBtn.disabled = idx === 0;
+      nextBtn.disabled = idx === items.length - 1;
+      nextBtn.textContent = idx === items.length - 1 ? "آخر سؤال" : "التالي";
+      paintCounts();
+    }
+    prevBtn.onclick = () => { if (idx > 0) { idx--; paint(); } };
+    nextBtn.onclick = () => { if (idx < items.length - 1) { idx++; paint(); } };
+    paint();
 
     async function save() {
       if (ended || !dirty) return;
@@ -458,6 +520,25 @@ export function initAdminExams(fb, perms, h) {
       if (pdfUrl) await runExtract(f);
     };
 
+    // عرض صفحات الورقة للمدرس (من غير حماية) عشان يكتب الأسئلة اللي في الصفحات المصورة
+    function renderPdfPeek(url) {
+      const box = $("#exPdfPages"), wrap = $("#exPdfPeek");
+      if (!box || !wrap) return;
+      box.innerHTML = "";
+      if (!url || !pdfPageUrl(url, 1)) { wrap.hidden = true; return; }
+      wrap.hidden = false;
+      let n = 1, stop = false;
+      const add = () => {
+        if (stop || n > 40) return;
+        const img = el("img", { alt: "صفحة " + n, loading: "lazy", className: "peek-page" });
+        img.onerror = () => { stop = true; img.remove(); };
+        img.onload = () => { n++; add(); };
+        img.src = pdfPageUrl(url, n);
+        box.append(img);
+      };
+      add();
+    }
+
     // تفكيك الورقة لأسئلة حقيقية (اختيار من متعدد / مقالي) — المدرس بيراجعها بعد كده
     async function runExtract(file) {
       if (!file) { notice(en, "ارفع ملف الـ PDF الأول."); return; }
@@ -466,16 +547,19 @@ export function initAdminExams(fb, perms, h) {
       try {
         const mod = await import("./extract.js");
         const out = await mod.extractQuestions(file, p => { pdfState.textContent = "بيفكك الورقة... " + p + "%"; });
+        const imgPages = out.imagePages || [];
+        const imgNote = imgPages.length ? " الصفحات " + imgPages.join("، ") + " صور (سكانر) مفيهاش نص مقروء — افتح «شوف الورقة» تحت واكتب أسئلتها بإيدك." : "";
+        renderPdfPeek(pdfUrl);
         if (!out.questions.length) {
-          pdfState.textContent = "الورقة اتقرت، لكن مفيش أسئلة اتعرّفت عليها.";
-          notice(en, "مفيش أسئلة اتقروا من الورقة" + (out.pagesWithText < out.pagesTotal ? " (في " + (out.pagesTotal - out.pagesWithText) + " صفحة صور مش نص)" : "") + ". اكتب الأسئلة بإيدك من «أضف سؤال» تحت.");
+          pdfState.textContent = "مفيش أسئلة اتقروا — الورقة صور.";
+          notice(en, "الورقة كلها صور (سكانر) مفيهاش نص يتقرا. الورقة ظاهرة تحت في «شوف الورقة» — اكتب الأسئلة بإيدك من «أضف سؤال».");
           return;
         }
         out.questions.forEach(q => draft.push({ id: newQid(), type: q.type, text: q.text, options: q.options || [], points: q.type === "mcq" ? 1 : 3, correct: null, model: "" }));
         $("#ex-kind").value = "quiz"; syncKind(); renderDraft();
         const mcq = out.questions.filter(q => q.type === "mcq").length;
         pdfState.textContent = "اتقرأ " + out.questions.length + " سؤال (" + mcq + " اختيار من متعدد).";
-        notice(en, "تم تحويل الورقة لأسئلة: " + out.questions.length + " سؤال. راجع النص، وعلّم الإجابة الصح لكل سؤال اختيار عشان يتصحح لوحده." + (out.pagesWithText < out.pagesTotal ? " ملاحظة: " + (out.pagesTotal - out.pagesWithText) + " صفحة صور مش نص — أسئلتها تتكتب بإيدك." : ""), "success");
+        notice(en, "تم تحويل الورقة لأسئلة: " + out.questions.length + " سؤال (" + mcq + " اختيار من متعدد، " + (out.questions.length - mcq) + " مقالي). راجع النص، وعلّم الإجابة الصح لكل سؤال اختيار عشان يتصحح لوحده." + imgNote, imgPages.length ? "info" : "success");
       } catch (e) {
         pdfState.textContent = "";
         notice(en, "تعذر تفكيك الورقة (" + ((e && e.message) || "خطأ") + "). تقدر تكتب الأسئلة بإيدك.");
@@ -668,6 +752,7 @@ export function initAdminExams(fb, perms, h) {
       pdfUrl = ex.pdfUrl || ""; pdfName = ex.pdfName || ""; pdfBusy = false;
       if (pdfIn) pdfIn.value = "";
       if (pdfState) pdfState.textContent = pdfUrl ? ("الملف الحالي: " + (pdfName || "PDF") + " — لو رفعت ملف جديد هيستبدله.") : PDF_HINT;
+      renderPdfPeek(pdfUrl);
       if ($("#ex-total")) $("#ex-total").value = ex.kind === "pdf" && ex.total ? String(ex.total) : "";
       draft = []; draftEdit = null; lastQ = null; clearComposer();
       try {
