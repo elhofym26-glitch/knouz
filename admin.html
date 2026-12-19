@@ -136,6 +136,23 @@
         </form>
       </dialog>
     </section>
+    <section class="sect" id="a-posts" data-title="المنشورات" hidden aria-labelledby="poAH">
+      <h1 id="poAH">المنشورات</h1>
+      <p id="postNoPerm" class="empty" hidden>ليس لديك صلاحية المنشورات.</p>
+      <div id="postPanel" hidden>
+        <form id="postForm" class="card" novalidate>
+          <h2>منشور جديد</h2>
+          <div class="field"><label for="po-text">اكتب حاجة لطلابك</label><textarea id="po-text" rows="3" maxlength="2000" placeholder="مثال: مراجعة ليلة الامتحان بكرة الساعة 8، واللي عنده سؤال يكتبه في التعليقات."></textarea></div>
+          <div class="field"><label for="po-files">صور من موبايلك (حتى 5 صور)</label><input id="po-files" type="file" accept="image/*" multiple class="file-input"></div>
+          <div id="po-preview" class="po-preview"></div>
+          <div id="po-progress" class="up-progress" hidden><span id="po-bar"></span></div>
+          <div id="poNotice" class="notice" role="status"></div>
+          <div class="row-actions"><button class="btn" type="submit" id="poGo">انشر</button></div>
+        </form>
+        <h2>المنشورات</h2>
+        <div id="poList" class="grid"></div>
+      </div>
+    </section>
     <section class="sect" id="a-homework" data-title="الواجبات" hidden aria-labelledby="hwAH">
       <h1 id="hwAH">الواجبات</h1>
       <p id="hwNoPerm" class="empty" hidden>ليس لديك صلاحية الواجبات.</p>

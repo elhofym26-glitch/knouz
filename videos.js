@@ -210,6 +210,7 @@ export async function createVideoFromUpload(fb, opts) {
     grade: grade,
     kind: "video",
     type: "upload",
+    access: "free",
     url: out.secure_url,
     poster: poster,
     duration: out.duration || 0,
@@ -349,6 +350,7 @@ export function initAdminVideos(fb, adm, h) {
           const poster = (Number(out.bytes) || 0) <= TRANSFORM_MAX ? posterUrl(out.secure_url) : "";
           await F.updateDoc(F.doc(db, "lectures", editing), {
             title: title, description: desc, grade: grade, kind: "video", type: "upload",
+            access: "free",
             url: out.secure_url, poster: poster, duration: out.duration || 0, bytes: out.bytes || 0,
             order: order, watermark: watermark
           });
@@ -360,7 +362,7 @@ export function initAdminVideos(fb, adm, h) {
         }
       } else if (yt) {
         const poster = "https://i.ytimg.com/vi/" + youtubeId(yt) + "/hqdefault.jpg";
-        const meta = { title: title, description: desc, grade: grade, kind: "video", type: "youtube", url: yt, poster: poster, order: order, watermark: false };
+        const meta = { title: title, description: desc, grade: grade, kind: "video", type: "youtube", access: "free", url: yt, poster: poster, order: order, watermark: false };
         if (editing) {
           await F.updateDoc(F.doc(db, "lectures", editing), meta);
           await F.setDoc(F.doc(db, "lectureContent", editing), { type: "youtube", url: yt, body: "" });
@@ -373,7 +375,7 @@ export function initAdminVideos(fb, adm, h) {
           await notifyStudents(fb, { title: "فيديو جديد: " + title, body: desc, target: grade, kind: "video", refId: id });
         }
       } else {
-        await F.updateDoc(F.doc(db, "lectures", editing), { title: title, description: desc, grade: grade, order: order, watermark: watermark });
+        await F.updateDoc(F.doc(db, "lectures", editing), { title: title, description: desc, grade: grade, access: "free", order: order, watermark: watermark });
         await logActivity(fb, "تعديل فيديو", title);
       }
       notice(note, editing ? "تم الحفظ." : "اترفع ونزل في قسم الفيديوهات.", "success");
