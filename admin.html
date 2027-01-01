@@ -79,8 +79,9 @@
         </form>
       </dialog>
     </section>
-    <section class="sect" id="a-content" data-title="المحاضرات والملفات" hidden aria-labelledby="lcH">
-      <h1 id="lcH">المحاضرات والملفات</h1>
+    <section class="sect" id="a-content" data-title="المحاضرات" hidden aria-labelledby="lcH">
+      <h1 id="lcH">المحاضرات</h1>
+      <p class="muted">قسم المحاضرات لوحده: كل محاضرة بعنوانها ووصفها وصفها — فيديو أو ملف أو شرح مكتوب. المذكرات ليها قسمها المستقل.</p>
       <p id="lecNoPerm" class="empty" hidden>ليس لديك صلاحية المحاضرات.</p>
       <div id="lecPanel" hidden>
         <form id="lecForm" class="card" novalidate>
@@ -88,7 +89,7 @@
           <div class="field"><label for="lc-title">العنوان</label><input id="lc-title" required><div class="err" id="lc-title-err"></div></div>
           <div class="field"><label for="lc-desc">الوصف</label><textarea id="lc-desc" rows="2"></textarea></div>
           <div class="field"><label for="lc-grade">الصف المستهدف (مين يشوفها)</label><select id="lc-grade"><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select><p class="muted">الطالب بيشوف محاضرات صفه بس.</p></div>
-          <div class="field"><label for="lc-type">نوع المحتوى</label><select id="lc-type"><option value="youtube">فيديو YouTube</option><option value="video">رابط فيديو آخر</option><option value="pdf">ملف PDF / مذكرة (رابط)</option><option value="image">صورة (رابط)</option><option value="note">شرح مكتوب</option></select></div>
+          <div class="field"><label for="lc-type">نوع المحتوى</label><select id="lc-type"><option value="youtube">فيديو YouTube</option><option value="video">رابط فيديو آخر</option><option value="pdf">ملف PDF (رابط)</option><option value="image">صورة (رابط)</option><option value="note">شرح مكتوب</option></select></div>
           <div class="field" id="lc-url-wrap"><label for="lc-url">الرابط (https://)</label><input id="lc-url" type="url" dir="ltr"><div class="err" id="lc-url-err"></div></div>
           <div class="field"><label for="lc-body">شرح مكتوب / ملاحظات</label><textarea id="lc-body" rows="4"></textarea></div>
           <div class="field"><label for="lc-access">الإتاحة</label><select id="lc-access"><option value="free">مجاني</option><option value="paid">مدفوع</option></select></div>
@@ -99,6 +100,26 @@
         <div id="lecAdminNotice" class="notice" role="status"></div>
         <h2>المحاضرات الحالية</h2>
         <div id="lecAdminList" class="grid"></div>
+      </div>
+    </section>
+    <section class="sect" id="a-notes" data-title="المذكرات" hidden aria-labelledby="ntAH">
+      <h1 id="ntAH">المذكرات</h1>
+      <p class="muted">اختار الملف من جهازك (PDF أو صورة أو أي ملف)، اكتب عنوانه، اختار الصف — واضغط «انشر المذكرة». من غير لينكات ولا خطوات زيادة.</p>
+      <p id="ntNoPerm" class="empty" hidden>ليس لديك صلاحية المذكرات.</p>
+      <div id="ntPanel" hidden>
+        <form id="ntForm" class="card" novalidate>
+          <h2>مذكرة جديدة</h2>
+          <div class="field"><label for="nt-file">الملف من جهازك (PDF أو صورة أو ملف)</label><input id="nt-file" type="file" accept=".pdf,application/pdf,image/*,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.txt" class="file-input"><p class="muted" id="nt-file-state"></p></div>
+          <div class="field"><label for="nt-title">العنوان</label><input id="nt-title" maxlength="120" required><div class="err" id="nt-title-err"></div></div>
+          <div class="field"><label for="nt-subject">المادة أو الموضوع (اختياري)</label><input id="nt-subject" maxlength="60" placeholder="مثال: نحو، أدب، قراءة، مراجعة"></div>
+          <div class="field"><label for="nt-grade">مين يشوفها؟</label><select id="nt-grade"><option value="all">كل الطلبة</option><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
+          <div class="field"><label for="nt-desc">وصف قصير (اختياري)</label><textarea id="nt-desc" rows="2" maxlength="300"></textarea></div>
+          <div id="nt-progress" class="up-progress" hidden><span id="nt-bar"></span></div>
+          <div id="ntNotice" class="notice" role="status"></div>
+          <div class="row-actions"><button class="btn" type="submit" id="ntGo">انشر المذكرة</button><button class="btn ghost" type="button" id="ntCancel" hidden>إلغاء التعديل</button></div>
+        </form>
+        <h2>المذكرات</h2>
+        <div id="ntAdminList" class="grid"></div>
       </div>
     </section>
     <section class="sect" id="a-videos" data-title="الفيديوهات" hidden aria-labelledby="vidAH">

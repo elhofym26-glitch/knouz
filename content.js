@@ -42,7 +42,7 @@ export function initStudentContent(fb, user, data, h) {
   (async () => {
     try {
       const snap = await F.getDocs(F.query(F.collection(db, "lectures"), F.where("published", "==", true), F.where("grade", "==", grade)));
-      const items = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(l => l.kind !== "video").sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      const items = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(l => l.kind !== "video" && l.kind !== "memo").sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       lecList.innerHTML = "";
       if (!items.length) return lecList.append(el("p", { className: "empty" }, "لا توجد محاضرات لصفك حتى الآن."));
       items.forEach(l => {
@@ -129,7 +129,7 @@ function lecturesAdmin(fb, h, canGrant) {
   async function load() {
     list.innerHTML = "";
     const snap = await F.getDocs(F.collection(db, "lectures"));
-    items = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(l => l.kind !== "video").sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    items = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(l => l.kind !== "video" && l.kind !== "memo").sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     if (!items.length) list.append(el("p", { className: "empty" }, "لا توجد محاضرات بعد."));
     items.forEach(l => {
       const edit = el("button", { type: "button", className: "btn ghost" }, "تعديل");

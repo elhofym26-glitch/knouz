@@ -5,6 +5,7 @@ import { initStudentExtras, initAdminExtras } from "./extras.js";
 import { initStudentVideos, initAdminVideos } from "./videos.js";
 import { initStudentPosts, initAdminPosts } from "./posts.js";
 import { initStudentBooks, initAdminBooks } from "./books.js";
+import { initStudentNotes, initAdminNotes } from "./notes.js";
 import { initStudentAssistant } from "./assistant.js";
 
 window.__lmsReady = "phase2";
@@ -135,8 +136,8 @@ function buildNav(items, container) {
   navHandler = show; window.addEventListener("hashchange", show); show();
 }
 
-const STUDENT_NAV = [["s-home","الرئيسية","home"],["s-posts","المنشورات","stories"],["s-lectures","المحاضرات","video"],["s-videos","الفيديوهات","video"],["s-exams","الامتحانات","exam"],["s-homework","الواجبات","homework"],["s-books","كتب ومراجع","library"],["s-stories","قصص","stories"],["s-results","درجاتي ونتائجي","results"],["s-certs","شهاداتي","certs"],["s-notifs","الإشعارات","notifs"],["s-schedule","المواعيد","schedule"],["s-profile","الملف الشخصي","profile"],["s-contact","التواصل مع الإدارة","contact"]];
-const ADMIN_NAV = [["a-dashboard","الإحصائيات","results"],["a-students","إدارة الطلاب","users"],["a-posts","المنشورات","stories"],["a-content","المحاضرات والملفات","folder"],["a-videos","الفيديوهات","video"],["a-homework","الواجبات","homework"],["a-exams","الامتحانات وبنك الأسئلة","exam"],["a-books","كتب ومراجع","library"],["a-stories","القصص","stories"],["a-notifs","الإشعارات","notifs"],["a-results","النتائج","results"],["a-rewards","الإنجازات والشهادات والترتيب","trophy"],["a-messages","الرسائل وبيانات التواصل","mail"],["a-admins","إدارة الأدمن","shield"]];
+const STUDENT_NAV = [["s-home","الرئيسية","home"],["s-posts","المنشورات","stories"],["s-lectures","المحاضرات","video"],["s-notes","المذكرات","folder"],["s-videos","الفيديوهات","video"],["s-exams","الامتحانات","exam"],["s-homework","الواجبات","homework"],["s-books","كتب ومراجع","library"],["s-stories","قصص","stories"],["s-results","درجاتي ونتائجي","results"],["s-certs","شهاداتي","certs"],["s-notifs","الإشعارات","notifs"],["s-schedule","المواعيد","schedule"],["s-profile","الملف الشخصي","profile"],["s-contact","التواصل مع الإدارة","contact"]];
+const ADMIN_NAV = [["a-dashboard","الإحصائيات","results"],["a-students","إدارة الطلاب","users"],["a-posts","المنشورات","stories"],["a-content","المحاضرات","video"],["a-notes","المذكرات","folder"],["a-videos","الفيديوهات","video"],["a-homework","الواجبات","homework"],["a-exams","الامتحانات وبنك الأسئلة","exam"],["a-books","كتب ومراجع","library"],["a-stories","القصص","stories"],["a-notifs","الإشعارات","notifs"],["a-results","النتائج","results"],["a-rewards","الإنجازات والشهادات والترتيب","trophy"],["a-messages","الرسائل وبيانات التواصل","mail"],["a-admins","إدارة الأدمن","shield"]];
 
 // ---------- validation ----------
 function fieldError(input, msg) {
@@ -404,6 +405,7 @@ async function renderStudentState(fb, user) {
     // الأقسام التقيلة بتتظبط بعد ما الصفحة تبقى جاهزة، واحدة ورا التانية — عشان الدخول ما يعلّقش
     const jobs = [
       ["content", () => initStudentContent(fb, user, data, helpers)],
+      ["notes", () => initStudentNotes(fb, user, data, helpers)],
       ["exams", () => initStudentExams(fb, user, data, helpers)],
       ["extras", () => initStudentExtras(fb, user, data, helpers)],
       ["videos", () => initStudentVideos(fb, user, data, helpers)],
@@ -519,7 +521,7 @@ async function notifyStudents(fb, n = {}) {
     });
   } catch (e) { console.error("notifyStudents", e); }
 }
-const PERMS = [["students","إدارة الطلاب"],["content","المحاضرات والملفات"],["homework","الواجبات"],["exams","الامتحانات وبنك الأسئلة"],["library","القصص"],["notifs","الإشعارات"],["results","النتائج"]];
+const PERMS = [["students","إدارة الطلاب"],["content","المحاضرات"],["homework","الواجبات"],["exams","الامتحانات وبنك الأسئلة"],["library","القصص"],["notifs","الإشعارات"],["results","النتائج"]];
 
 async function logActivity(fb, action, target = "") {
   try { await fb.F.addDoc(fb.F.collection(fb.db, "activity"), { actorUid: fb.auth.currentUser.uid, action, target, at: fb.F.serverTimestamp() }); } catch (e) { console.error(e); }
@@ -565,6 +567,7 @@ async function renderAdminState(fb, user) {
   if (!initedAdmins.has(user.uid)) {
     initedAdmins.add(user.uid);
     safe("content", () => initAdminContent(fb, adm, helpers));
+    safe("notes", () => initAdminNotes(fb, adm, helpers));
     safe("books", () => initAdminBooks(fb, adm, helpers));
     safe("videos", () => initAdminVideos(fb, adm, helpers));
     safe("posts", () => initAdminPosts(fb, adm, helpers));
