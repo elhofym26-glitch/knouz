@@ -12,6 +12,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<style>
+  /* ترتيب لوحة الأدمن: شريط «إضافة» + فلتر الصف فوق قايمة كل قسم */
+  .admin-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin:0 0 1rem}
+  .admin-toolbar .admin-add{font-weight:700}
+  .admin-filter{display:flex;align-items:center;gap:.45rem;font-size:.95rem}
+  .admin-filter select{font:inherit;min-height:44px;padding:.4rem .7rem;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:var(--surface);color:var(--text);max-width:16rem}
+  .admin-filter select:focus{border-color:var(--teal);outline:none;box-shadow:0 0 0 3px var(--teal-soft)}
+  #adminView form.card,#adminView #vdAddCard,#adminView .admin-toolbar{scroll-margin-top:5.5rem}
+</style>
 <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
 </head>
 <body data-page="admin">
@@ -106,7 +115,7 @@
       <h1 id="vidAH">الفيديوهات</h1>
       <p id="vidNoPerm" class="empty" hidden>ليس لديك صلاحية الفيديوهات.</p>
       <div id="vidPanel" hidden>
-        <div class="card">
+        <div class="card" id="vdAddCard">
           <h2>أضف فيديو</h2>
           <p class="muted">زي القصص بالظبط: اختار الفيديو من موبايلك، اكتب العنوان، اختار الصف — وأول ما يترفع هينزل تحت في القايمة على طول، وتقدر تنشره أو تخفيه من الزرار اللي على الفيديو نفسه.</p>
           <div class="row-actions">
@@ -147,9 +156,9 @@
           <div class="field"><label for="po-files">صور من موبايلك (حتى 5 صور)</label><input id="po-files" type="file" accept="image/*" multiple class="file-input"></div>
           <div id="po-preview" class="po-preview"></div>
           <div id="po-progress" class="up-progress" hidden><span id="po-bar"></span></div>
-          <div id="poNotice" class="notice" role="status"></div>
           <div class="row-actions"><button class="btn" type="submit" id="poGo">انشر</button></div>
         </form>
+        <div id="poNotice" class="notice" role="status"></div>
         <h2>المنشورات</h2>
         <div id="poList" class="grid"></div>
       </div>
@@ -184,7 +193,6 @@
       <h1 id="exAH">الامتحانات وبنك الأسئلة</h1>
       <p id="exNoPerm" class="empty" hidden>ليس لديك صلاحية الامتحانات.</p>
       <div id="exPanel" hidden>
-        <h2>إنشاء امتحان</h2>
         <form id="exForm" class="card" novalidate>
           <h2 id="exFormTitle">امتحان جديد</h2>
           <div class="field"><label for="ex-title">عنوان الامتحان</label><input id="ex-title" required><div class="err" id="ex-title-err"></div></div>
@@ -451,6 +459,7 @@ setTimeout(function () {
     </div>
   </form>
 </div>
+<script type="module" src="admin-layout.js"></script>
 <script type="module" src="script.js"></script>
 </body>
 </html>

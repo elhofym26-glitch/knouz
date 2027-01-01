@@ -3,7 +3,7 @@
    الطريقة: كل ملف من نفس الموقع بيتجاب من النت الأول (بحد أقصى 6 ثواني)،
    ولو النت قطع أو اتأخر بيرجع من الكاش. طلبات فايربيز والخطوط مش بتتخزن ولا بتتعرض. */
 
-var CACHE = "knouz-v11";
+var CACHE = "knouz-v12";
 var OFFLINE_HTML = "index.html";
 var CORE = [
   "./",
@@ -11,6 +11,7 @@ var CORE = [
   "admin.html",
   "style.css",
   "script.js",
+  "admin-layout.js",
   "extras.js",
   "exams.js",
   "content.js",
