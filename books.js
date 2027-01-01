@@ -35,7 +35,7 @@ export function initStudentBooks(fb, user, data, h) {
         .filter(b => !b.grade || b.grade === "all" || b.grade === grade)
         .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       list.innerHTML = "";
-      if (!items.length) return list.append(el("p", { className: "empty" }, "مفيش كتب أو مذكرات لصفك حتى الآن."));
+      if (!items.length) return list.append(el("p", { className: "empty" }, "مفيش مذكرات لصفك لحد الآن."));
       items.forEach(b => {
         const btn = el("button", { type: "button", className: "btn" }, "اقرأ الملف");
         btn.onclick = () => open(b);
@@ -77,7 +77,7 @@ export function initAdminBooks(fb, adm, h) {
   const reset = () => {
     editing = null; url = ""; cover = ""; busy = false;
     form.reset();
-    $("#bkFormTitle").textContent = "إضافة كتاب أو مذكرة";
+    $("#bkFormTitle").textContent = "إضافة مذكرة";
     $("#bkCancel").hidden = true;
     $("#bkFileState").textContent = "";
     $("#bkCoverState").textContent = "";
@@ -118,7 +118,7 @@ export function initAdminBooks(fb, adm, h) {
       const snap = await F.getDocs(F.collection(db, "books"));
       items = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     } catch (e) { listEl.append(el("p", { className: "notice error" }, errMsg(e))); return; }
-    if (!items.length) listEl.append(el("p", { className: "empty" }, "مفيش كتب أو مذكرات بعد."));
+    if (!items.length) listEl.append(el("p", { className: "empty" }, "مفيش مذكرات بعد."));
     items.forEach(b => {
       const edit = el("button", { type: "button", className: "btn ghost" }, "تعديل");
       const del = el("button", { type: "button", className: "btn ghost danger" }, "حذف");
@@ -151,7 +151,7 @@ export function initAdminBooks(fb, adm, h) {
   form.onsubmit = async e => {
     e.preventDefault(); notice(note, "");
     const title = $("#bk-title");
-    if (!fieldError(title, title.value.trim() ? "" : "اكتب عنوان الكتاب أو المذكرة.")) return;
+    if (!fieldError(title, title.value.trim() ? "" : "اكتب عنوان المذكرة.")) return;
     if (busy) return notice(note, "استنى الرفع يخلص.");
     if (!url) return notice(note, "ارفع ملف الـ PDF الأول.");
     const doc = {
