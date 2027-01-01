@@ -3,7 +3,7 @@
    الطريقة: كل ملف من نفس الموقع بيتجاب من النت الأول (بحد أقصى 6 ثواني)،
    ولو النت قطع أو اتأخر بيرجع من الكاش. طلبات فايربيز والخطوط مش بتتخزن ولا بتتعرض. */
 
-var CACHE = "knouz-v8";
+var CACHE = "knouz-v9";
 var OFFLINE_HTML = "index.html";
 var CORE = [
   "./",
@@ -16,9 +16,13 @@ var CORE = [
   "content.js",
   "videos.js",
   "posts.js",
+  "books.js",
+  "assistant.js",
+  "extract.js",
   "firebase-config.js",
   "manifest.json",
   "icon-512.png",
+  "icon-192.png",
   "assets/logo.png",
   "assets/logo-128.png",
   "assets/hero.jpg",
@@ -107,7 +111,8 @@ self.addEventListener("fetch", function (event) {
     );
     return;
   }
-  if (url.origin !== self.location.origin) return;   // فايربيز والخطوط: سايبها للمتصفح
+  if (url.origin !== self.location.origin) return;   // فايربيز والخطوط والسيرفر: سايبها للمتصفح
+  if (url.pathname.indexOf("/api/") === 0) return;
 
   event.respondWith(
     new Promise(function (resolve) {

@@ -272,6 +272,7 @@ export function initStudentExams(fb, user, data, h) {
     const upd = () => {
       const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
       timer.textContent = `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
+      timer.classList.toggle("is-low", left <= 300);
       if (left <= 0) submit(true);
     };
     const tick = setInterval(upd, 1000);
@@ -318,21 +319,23 @@ export function initStudentExams(fb, user, data, h) {
     let idx = 0;
 
     const progress = el("div", { className: "q-progress" }, el("div", { className: "q-bar" }, el("span", {})), el("span", { className: "q-pct" }, "0%"));
+    const answeredLine = el("p", { className: "q-answered" }, "");
     const single = el("div", { className: "q-single" });
     const prevBtn = el("button", { type: "button", className: "btn ghost" }, "السابق");
     const nextBtn = el("button", { type: "button", className: "btn" }, "التالي");
     const nav = el("div", { className: "q-nav" }, prevBtn, nextBtn);
     const jumpGrid = el("div", { className: "q-grid" });
-    const jumpWrap = el("details", { className: "q-panel" }, el("summary", {}, "الانتقال المباشر"), jumpGrid);
+    const jumpWrap = el("div", { className: "q-panel q-panel-flat" }, jumpGrid);
     const prevList = el("div", { className: "q-preview" });
     const prevWrap = el("details", { className: "q-panel" }, el("summary", {}, "المعاينة"), prevList);
-    qbox.append(progress, single, nav, jumpWrap, prevWrap);
+    qbox.append(progress, answeredLine, jumpWrap, single, nav, prevWrap);
 
     function paintCounts() {
       const done = items.filter(answered).length;
       const pct = items.length ? Math.round((done / items.length) * 100) : 0;
       progress.querySelector(".q-bar span").style.width = pct + "%";
       progress.querySelector(".q-pct").textContent = pct + "%";
+      answeredLine.textContent = `جاوبت ${done} من ${items.length} سؤال` + (done === items.length && items.length ? " — كله اتجاوب ✅" : "");
       jumpGrid.innerHTML = "";
       items.forEach((q, i) => {
         const b = el("button", { type: "button", className: "qdot" + (i === idx ? " is-now" : "") + (answered(q) ? " is-done" : "") }, String(i + 1));
@@ -365,7 +368,7 @@ export function initStudentExams(fb, user, data, h) {
         (q.options || []).forEach((o, k) => {
           const b = el("button", { type: "button", className: "opt" + (ans[q.id] === k ? " is-on" : "") },
             el("span", { className: "opt-l" }, LET[k] || String(k + 1)), el("span", { className: "opt-t" }, o));
-          b.onclick = () => { ans[q.id] = k; dirty = true; paint(); };
+          b.onclick = () => { ans[q.id] = k; dirty = true; saveSoon(); paint(); };
           box.append(b);
         });
         single.append(box);
@@ -374,14 +377,14 @@ export function initStudentExams(fb, user, data, h) {
         [[true, "صح", "✓"], [false, "خطأ", "✕"]].forEach(([v, t, mark]) => {
           const b = el("button", { type: "button", className: "opt" + (ans[q.id] === v ? " is-on" : "") },
             el("span", { className: "opt-l" }, mark), el("span", { className: "opt-t" }, t));
-          b.onclick = () => { ans[q.id] = v; dirty = true; paint(); };
+          b.onclick = () => { ans[q.id] = v; dirty = true; saveSoon(); paint(); };
           box.append(b);
         });
         single.append(box);
       } else {
         const t = el("textarea", { rows: 5, className: "q-answer", "aria-label": "إجابة السؤال " + (idx + 1) });
         t.value = typeof ans[q.id] === "string" ? ans[q.id] : "";
-        t.oninput = () => { ans[q.id] = t.value; dirty = true; paintCounts(); };
+        t.oninput = () => { ans[q.id] = t.value; dirty = true; saveSoon(); paintCounts(); };
         single.append(t);
       }
       if (answered(q)) {
@@ -398,6 +401,31 @@ export function initStudentExams(fb, user, data, h) {
     nextBtn.onclick = () => { if (idx < items.length - 1) { idx++; paint(); } };
     paint();
 
+    // تنقل بالكيبورد (كمبيوتر) وبالسحب (موبايل)
+    const onKey = e => {
+      if (ended) return;
+      const tag = (e.target && e.target.tagName) || "";
+      if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
+      if (e.key === "ArrowLeft" && idx < items.length - 1) { idx++; paint(); }
+      else if (e.key === "ArrowRight" && idx > 0) { idx--; paint(); }
+    };
+    document.addEventListener("keydown", onKey);
+    let tsx = 0, tsy = 0;
+    const onTS = e => { const t = e.touches[0]; if (t) { tsx = t.clientX; tsy = t.clientY; } };
+    const onTE = e => {
+      if (ended) return;
+      const t = e.changedTouches[0]; if (!t) return;
+      const dx = t.clientX - tsx, dy = t.clientY - tsy;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (dx < 0 && idx < items.length - 1) { idx++; paint(); }
+      else if (dx > 0 && idx > 0) { idx--; paint(); }
+    };
+    single.addEventListener("touchstart", onTS, { passive: true });
+    single.addEventListener("touchend", onTE, { passive: true });
+
+    let saveT = null;
+    const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(() => save(false), 1200); };
+
     async function save() {
       if (ended || !dirty) return;
       dirty = false;
@@ -408,7 +436,7 @@ export function initStudentExams(fb, user, data, h) {
     const onUnload = e => { if (!ended) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", onUnload);
     const auto = setInterval(save, 10000);
-    const stop = () => { ended = true; clearInterval(auto); clearInterval(tick); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("beforeunload", onUnload); if (examDispose) { examDispose(); examDispose = null; } if (pdfBox) { pdfBox.hidden = true; pdfBox.innerHTML = ""; } };
+    const stop = () => { ended = true; clearInterval(auto); clearInterval(tick); clearTimeout(saveT); document.removeEventListener("visibilitychange", onVis); document.removeEventListener("keydown", onKey); window.removeEventListener("beforeunload", onUnload); if (examDispose) { examDispose(); examDispose = null; } if (pdfBox) { pdfBox.hidden = true; pdfBox.innerHTML = ""; } };
     async function submit(byTimer) {
       if (ended) return;
       if (!byTimer) {
@@ -426,6 +454,7 @@ export function initStudentExams(fb, user, data, h) {
     const upd = () => {
       const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
       timer.textContent = `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
+      timer.classList.toggle("is-low", left <= 300);
       if (left <= 0) submit(true);
     };
     const tick = setInterval(upd, 1000);
@@ -560,27 +589,56 @@ export function initAdminExams(fb, perms, h) {
       add();
     }
 
-    // تفكيك الورقة لأسئلة حقيقية (اختيار من متعدد / مقالي) — المدرس بيراجعها بعد كده
+    // رابط سيرفر الاستخراج بالذكاء الاصطناعي (Cloudflare Worker) — بيتحفظ في المتصفح
+    const AI_LS = "knouz-extract-url";
+    const aiUrlIn = $("#ex-ai-url");
+    let cfgAiUrl = "";
+    (async () => { try { const m = await import("./firebase-config.js"); cfgAiUrl = String((m.ai && m.ai.url) || "").trim().replace(/\/$/, ""); } catch (e) { cfgAiUrl = ""; } })();
+    const getAiUrl = () => {
+      if (aiUrlIn && aiUrlIn.value.trim()) return aiUrlIn.value.trim().replace(/\/$/, "");
+      try { return (localStorage.getItem(AI_LS) || "").trim().replace(/\/$/, "") || cfgAiUrl; } catch (e) { return cfgAiUrl; }
+    };
+    if (aiUrlIn) {
+      try { aiUrlIn.value = localStorage.getItem(AI_LS) || ""; } catch (e) {}
+      aiUrlIn.onchange = () => { try { localStorage.setItem(AI_LS, aiUrlIn.value.trim()); } catch (e) {} };
+    }
+
+    // تفكيك الورقة لأسئلة: الأول من نص الـ PDF، ولو الورقة صور بنستخدم السيرفر (Gemini)
     async function runExtract(file) {
       if (!file) { notice(en, "ارفع ملف الـ PDF الأول."); return; }
       notice(en, "");
       pdfState.textContent = "بيفكك الورقة ويقرا الأسئلة...";
       try {
         const mod = await import("./extract.js");
-        const out = await mod.extractQuestions(file, p => { pdfState.textContent = "بيفكك الورقة... " + p + "%"; });
-        const imgPages = out.imagePages || [];
-        const imgNote = imgPages.length ? " الصفحات " + imgPages.join("، ") + " صور (سكانر) مفيهاش نص مقروء — افتح «شوف الورقة» تحت واكتب أسئلتها بإيدك." : "";
+        let out = await mod.extractQuestions(file, p => { pdfState.textContent = "بيفكك الورقة... " + p + "%"; });
         renderPdfPeek(pdfUrl);
+        const aiUrl = getAiUrl();
+        let usedAi = false;
+        if (out.needsAi && aiUrl) {
+          pdfState.textContent = "الورقة فيها صفحات صور — بيقراها الذكاء الاصطناعي...";
+          try {
+            const token = await fb.auth.currentUser?.getIdToken();
+            out = await mod.extractWithAi(file, {
+              url: aiUrl, token, title: $("#ex-title").value || "",
+              onProgress: p => { pdfState.textContent = "بيجهز الصفحات... " + p + "%"; }
+            });
+            usedAi = true;
+          } catch (e2) {
+            notice(en, "تعذر الاستخراج بالذكاء الاصطناعي: " + ((e2 && e2.message) || "خطأ") + " — هنجرب نص الورقة.");
+          }
+        }
         if (!out.questions.length) {
-          pdfState.textContent = "مفيش أسئلة اتقروا — الورقة صور.";
-          notice(en, "الورقة كلها صور (سكانر) مفيهاش نص يتقرا. الورقة ظاهرة تحت في «شوف الورقة» — اكتب الأسئلة بإيدك من «أضف سؤال».");
+          pdfState.textContent = "مفيش أسئلة اتقروا.";
+          notice(en, "الورقة كلها صور (سكانر) مفيهاش نص يتقرا. حط رابط سيرفر الاستخراج في الخانة اللي فوق (أو اكتب الأسئلة بإيدك من «أضف سؤال»).");
           return;
         }
-        out.questions.forEach(q => draft.push({ id: newQid(), type: q.type, text: q.text, options: q.options || [], points: q.type === "mcq" ? 1 : 3, correct: null, model: "" }));
+        out.questions.forEach(q => draft.push({ id: newQid(), type: q.type, text: q.text, options: q.options || [], points: q.points || (q.type === "essay" ? 2 : 1), correct: q.type === "tf" ? true : null, model: "" }));
         $("#ex-kind").value = "quiz"; syncKind(); renderDraft();
         const mcq = out.questions.filter(q => q.type === "mcq").length;
+        const essay = out.questions.filter(q => q.type === "essay").length;
         pdfState.textContent = "اتقرأ " + out.questions.length + " سؤال (" + mcq + " اختيار من متعدد).";
-        notice(en, "تم تحويل الورقة لأسئلة: " + out.questions.length + " سؤال (" + mcq + " اختيار من متعدد، " + (out.questions.length - mcq) + " مقالي). راجع النص، وعلّم الإجابة الصح لكل سؤال اختيار عشان يتصحح لوحده." + imgNote, imgPages.length ? "info" : "success");
+        notice(en, "تم تحويل الورقة لأسئلة: " + out.questions.length + " سؤال (" + mcq + " اختيار، " + essay + " مقالي)" + (usedAi ? " — بالذكاء الاصطناعي" : "") + ". راجع النص، وعلّم الإجابة الصح لكل سؤال اختيار، وبعدين اضغط «انشر الامتحان».", "success");
+        if ($("#ex-save")) { $("#ex-save").textContent = "انشر الامتحان"; $("#ex-save").scrollIntoView({ block: "center", behavior: "smooth" }); }
       } catch (e) {
         pdfState.textContent = "";
         notice(en, "تعذر تفكيك الورقة (" + ((e && e.message) || "خطأ") + "). تقدر تكتب الأسئلة بإيدك.");
@@ -808,24 +866,15 @@ export function initAdminExams(fb, perms, h) {
         if (pdfBusy) return notice(en, "استنى رفع الملف يخلص.");
         if (!pdfUrl) return notice(en, "ارفع ملف الامتحان (PDF) الأول.");
       }
-      const exTotal = kind === "pdf" ? Math.max(0, Number($("#ex-total").value) || 0) : 0;
-      const noQuestions = locked || kind === "pdf";
+      const noQuestions = locked;
       const chosen = noQuestions ? [] : draft.slice();
-      if (!noQuestions && !chosen.length) return notice(en, "أضف سؤالًا واحدًا على الأقل.");
+      if (!noQuestions && !chosen.length) return notice(en, kind === "pdf" ? "الورقة لسه ما اتحولتش لأسئلة. استنى الاستخراج يخلص أو اضغط «حوّل الورقة لأسئلة تاني»." : "أضف سؤالًا واحدًا على الأقل.");
       try {
         const id = editingE || F.doc(F.collection(db, "exams")).id, old = exams.find(x => x.id === editingE);
         const meta = { title: title.value.trim(), description: $("#ex-desc").value.trim(), grade: g, kind, ...(pdfUrl ? { pdfUrl, pdfName: pdfName || "" } : {}), startAt: F.Timestamp.fromDate(start), endAt: F.Timestamp.fromDate(end), durationMin: dur, attempts: att, passPercent: pass, shuffle: $("#ex-shuffle").checked, showResults: $("#ex-showres").checked, status: $("#ex-status").value, createdAt: old ? old.createdAt : F.serverTimestamp() };
         const batch = F.writeBatch(db);
-        if (kind === "pdf") {
-          // ورقة PDF: الطالب بيحل عليها مباشرة والتصحيح يدوي
-          Object.assign(meta, { pdfUrl, pdfName: pdfName || "", shuffle: false, qCount: 0, total: exTotal });
-          batch.set(F.doc(db, "exams", id), meta);
-          if (editingE) {
-            (await F.getDocs(F.collection(db, "exams", id, "items"))).forEach(d => batch.delete(d.ref));
-            batch.delete(F.doc(db, "examKeys", id));
-          }
-        }
-        else if (locked) { Object.assign(meta, { qCount: old.qCount, total: old.total }); batch.set(F.doc(db, "exams", id), meta); }
+        if (kind === "pdf") Object.assign(meta, { pdfUrl, pdfName: pdfName || "" });
+        if (locked) { Object.assign(meta, { qCount: old.qCount, total: old.total }); batch.set(F.doc(db, "exams", id), meta); }
         else {
           meta.qCount = chosen.length; meta.total = chosen.reduce((s, q) => s + q.points, 0);
           batch.set(F.doc(db, "exams", id), meta);
@@ -932,7 +981,7 @@ export function initAdminExams(fb, perms, h) {
     async function loadAttempts(force) {
       tbl.innerHTML = ""; sum.textContent = ""; notice(rn, "");
       const ex = ctx && ctx.list.find(x => x.id === sel.value); if (!ex) return;
-      if (ex.kind === "pdf") return pdfAttempts(ex);
+      if (ex.kind === "pdf" && !(ex.qCount > 0)) return pdfAttempts(ex);
       try {
         const [as, ks, is] = await Promise.all([F.getDocs(F.collection(db, "exams", ex.id, "attempts")), F.getDoc(F.doc(db, "examKeys", ex.id)), F.getDocs(F.collection(db, "exams", ex.id, "items"))]);
         const keys = ks.exists() ? ks.data().keys : {};

@@ -189,11 +189,12 @@
           <div class="field"><label for="ex-title">عنوان الامتحان</label><input id="ex-title" required><div class="err" id="ex-title-err"></div></div>
           <div class="field"><label for="ex-kind">نوع الامتحان</label><select id="ex-kind"><option value="quiz">أسئلة داخل المنصة (اختيار من متعدد / صح وخطأ / مقالي)</option><option value="pdf">استيراد الأسئلة من ورقة PDF (بعد التفكيك بيبقى امتحان عادي)</option></select></div>
           <div id="exPdfWrap" hidden>
-            <div class="field"><label for="ex-pdf">ملف الامتحان (PDF)</label><input id="ex-pdf" type="file" accept="application/pdf,.pdf" class="file-input"></div>
+            <div class="field"><label for="ex-pdf">ورقة الامتحان (PDF)</label><input id="ex-pdf" type="file" accept="application/pdf,.pdf" class="file-input"></div>
             <div class="up-progress" id="exPdfProg" hidden><span id="exPdfBar"></span></div>
-            <p class="muted" id="exPdfState">اختار ملف الـ PDF من موبايلك. المنصة بترفعه وتفككه لأسئلة على طول، وبعدها تراجعها وتنشرها كامتحان عادي.</p>
+            <p class="muted" id="exPdfState">اختار ملف الورقة من جهازك: المنصة بتحوّل الأسئلة لوحدها، وانت بتراجعها وتنشر.</p>
+            <div class="field"><label for="ex-ai-url">رابط سيرفر القراءة بالذكاء الاصطناعي (للورق اللي صفحاته صور)</label><input id="ex-ai-url" type="url" dir="ltr" placeholder="https://knouz-ai.xxxx.workers.dev"><p class="muted">تحطه مرة واحدة ويفضل محفوظ. بيستخدمه تلقائيًا لو الصفحات سكانر مفيهاش نص.</p></div>
             <div class="row-actions"><button class="btn ghost" type="button" id="ex-pdf-extract">حوّل الورقة لأسئلة تاني</button></div>
-            <div class="field"><label for="ex-total">الدرجة الكلية للامتحان (اختياري)</label><input id="ex-total" type="number" min="0" step="0.5" dir="ltr"><p class="muted">الطالب بيدوس جنب أي سؤال على الورقة ويكتب إجابته، والإجابة بتتحفظ لوحدها. أنت بتفتح إجابات الطالب على الورقة من «النتائج» وتحدد الدرجة.</p></div>
+            <div class="field"><label for="ex-total">الدرجة الكلية (اختياري)</label><input id="ex-total" type="number" min="0" step="0.5" dir="ltr"><p class="muted">الطالب بيحل سؤال ورا سؤال: اختيار من متعدد، صح/خطأ، أو مقالي. التصحيح تلقائي للاختيار والصح/خطأ، والمقالي انت اللي بتحطه من «النتائج».</p></div>
           </div>
           <details class="adv" id="exPdfPeek" hidden><summary>شوف ورقة الـ PDF (لو محتاج تكتب أسئلتها بإيدك)</summary><div id="exPdfPages"></div></details>
           <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
@@ -239,7 +240,7 @@
               </div>
             </div>
           </div>
-          <div class="row-actions"><button class="btn" type="submit">حفظ الامتحان</button><button class="btn ghost" type="button" id="exCancel" hidden>إلغاء التعديل</button></div>
+          <div class="row-actions"><button class="btn" type="submit" id="ex-save">حفظ الامتحان</button><button class="btn ghost" type="button" id="exCancel" hidden>إلغاء التعديل</button></div>
         </form>
         <div id="exAdminNotice" class="notice" role="status"></div>
         <h2>الامتحانات المحفوظة</h2>
@@ -266,6 +267,30 @@
         </div>
         <div id="bqList" class="grid"></div>
         </details>
+      </div>
+    </section>
+    <section class="sect" id="a-books" data-title="كتب ومراجع" hidden aria-labelledby="bkAH">
+      <h1 id="bkAH">كتب ومراجع</h1>
+      <p class="muted">مذكرات ومراجع PDF تظهر للطلبة في قسم «كتب ومراجع» جوه المنصة.</p>
+      <p id="bkNoPerm" class="empty" hidden>ليس لديك صلاحية هذا القسم.</p>
+      <div id="bkPanel" hidden>
+        <form id="bkForm" class="card" novalidate>
+          <h2 id="bkFormTitle">إضافة كتاب أو مذكرة</h2>
+          <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+            <div class="field"><label for="bk-title">العنوان</label><input id="bk-title" required><div class="err" id="bk-title-err"></div></div>
+            <div class="field"><label for="bk-author">المؤلف أو المصدر (اختياري)</label><input id="bk-author"></div>
+            <div class="field"><label for="bk-kind">النوع</label><select id="bk-kind"><option value="note">مذكرة</option><option value="book">كتاب</option><option value="ref">مرجع</option><option value="exam">نماذج امتحانات</option></select></div>
+            <div class="field"><label for="bk-grade">الصف</label><select id="bk-grade"><option value="all">كل الصفوف</option><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
+          </div>
+          <div class="field"><label for="bk-desc">وصف قصير (اختياري)</label><textarea id="bk-desc" rows="2"></textarea></div>
+          <div class="field"><label for="bk-file">ملف الـ PDF</label><input id="bk-file" type="file" accept="application/pdf,.pdf" class="file-input"><p class="muted" id="bkFileState"></p></div>
+          <div class="field"><label for="bk-cover">صورة الغلاف (اختياري)</label><input id="bk-cover" type="file" accept="image/*" class="file-input"><p class="muted" id="bkCoverState"></p></div>
+          <label class="check"><input type="checkbox" id="bk-pub" checked> منشور للطلبة</label>
+          <div class="row-actions"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="bkCancel" hidden>إلغاء التعديل</button></div>
+        </form>
+        <div id="bkAdminNotice" class="notice" role="status"></div>
+        <h2>الملفات المحفوظة</h2>
+        <div id="bkAdminList" class="grid"></div>
       </div>
     </section>
     <section class="sect" id="a-stories" data-title="القصص" hidden aria-labelledby="stAH">

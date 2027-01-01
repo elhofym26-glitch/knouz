@@ -2,25 +2,28 @@
   "id": "./",
   "name": "كنوز اللغة العربية للأستاذ محمد عبد القادر",
   "short_name": "كنوز",
-  "description": "محاضرات وامتحانات وواجبات ومكتبة أدبية لطلاب المرحلتين الإعدادية والثانوية.",
+  "description": "محاضرات وامتحانات وواجبات وكتب ومراجع ومساعد ذكي لطلاب المرحلتين الإعدادية والثانوية.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "display_override": [
-    "standalone",
-    "minimal-ui"
-  ],
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#f7eeda",
   "theme_color": "#16344f",
+  "categories": ["education", "books"],
+  "prefer_related_applications": false,
+  "launch_handler": { "client_mode": "navigate-existing" },
   "icons": [
-    {
-      "src": "icon-512.png.txt",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "الامتحانات", "short_name": "امتحانات", "url": "./index.html#s-exams", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "كتب ومراجع", "short_name": "كتب", "url": "./index.html#s-books", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "الفيديوهات", "short_name": "فيديوهات", "url": "./index.html#s-videos", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "الإشعارات", "short_name": "إشعارات", "url": "./index.html#s-notifs", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
   ]
 }

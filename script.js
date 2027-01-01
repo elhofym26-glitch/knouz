@@ -4,6 +4,8 @@ import { initStudentExams, initAdminExams } from "./exams.js";
 import { initStudentExtras, initAdminExtras } from "./extras.js";
 import { initStudentVideos, initAdminVideos } from "./videos.js";
 import { initStudentPosts, initAdminPosts } from "./posts.js";
+import { initStudentBooks, initAdminBooks } from "./books.js";
+import { initStudentAssistant } from "./assistant.js";
 
 window.__lmsReady = "phase2";
 const $ = (s, r = document) => r.querySelector(s);
@@ -133,8 +135,8 @@ function buildNav(items, container) {
   navHandler = show; window.addEventListener("hashchange", show); show();
 }
 
-const STUDENT_NAV = [["s-home","الرئيسية","home"],["s-posts","المنشورات","stories"],["s-lectures","المحاضرات","video"],["s-videos","الفيديوهات","video"],["s-exams","الامتحانات","exam"],["s-homework","الواجبات","homework"],["s-stories","قصص","stories"],["s-results","درجاتي ونتائجي","results"],["s-certs","شهاداتي","certs"],["s-notifs","الإشعارات","notifs"],["s-schedule","المواعيد","schedule"],["s-profile","الملف الشخصي","profile"],["s-contact","التواصل مع الإدارة","contact"]];
-const ADMIN_NAV = [["a-dashboard","الإحصائيات","results"],["a-students","إدارة الطلاب","users"],["a-posts","المنشورات","stories"],["a-content","المحاضرات والملفات","folder"],["a-videos","الفيديوهات","video"],["a-homework","الواجبات","homework"],["a-exams","الامتحانات وبنك الأسئلة","exam"],["a-stories","القصص","stories"],["a-notifs","الإشعارات","notifs"],["a-results","النتائج","results"],["a-rewards","الإنجازات والشهادات والترتيب","trophy"],["a-messages","الرسائل وبيانات التواصل","mail"],["a-admins","إدارة الأدمن","shield"]];
+const STUDENT_NAV = [["s-home","الرئيسية","home"],["s-posts","المنشورات","stories"],["s-lectures","المحاضرات","video"],["s-videos","الفيديوهات","video"],["s-exams","الامتحانات","exam"],["s-homework","الواجبات","homework"],["s-books","كتب ومراجع","library"],["s-stories","قصص","stories"],["s-results","درجاتي ونتائجي","results"],["s-certs","شهاداتي","certs"],["s-notifs","الإشعارات","notifs"],["s-schedule","المواعيد","schedule"],["s-profile","الملف الشخصي","profile"],["s-contact","التواصل مع الإدارة","contact"]];
+const ADMIN_NAV = [["a-dashboard","الإحصائيات","results"],["a-students","إدارة الطلاب","users"],["a-posts","المنشورات","stories"],["a-content","المحاضرات والملفات","folder"],["a-videos","الفيديوهات","video"],["a-homework","الواجبات","homework"],["a-exams","الامتحانات وبنك الأسئلة","exam"],["a-books","كتب ومراجع","library"],["a-stories","القصص","stories"],["a-notifs","الإشعارات","notifs"],["a-results","النتائج","results"],["a-rewards","الإنجازات والشهادات والترتيب","trophy"],["a-messages","الرسائل وبيانات التواصل","mail"],["a-admins","إدارة الأدمن","shield"]];
 
 // ---------- validation ----------
 function fieldError(input, msg) {
@@ -398,12 +400,63 @@ async function renderStudentState(fb, user) {
     initedStudents.add(user.uid);
     const safe = (label, fn) => { try { fn(); } catch (e) { console.error(label, e); } };
     safe("bindProfile", () => bindProfile(fb, user, data));
-    safe("content", () => initStudentContent(fb, user, data, helpers));
-    safe("videos", () => initStudentVideos(fb, user, data, helpers));
-    safe("posts", () => initStudentPosts(fb, user, data, helpers));
-    safe("extras", () => initStudentExtras(fb, user, data, helpers));
-    safe("exams", () => initStudentExams(fb, user, data, helpers));
+    safe("homeEdit", () => bindHomeEdit(fb, user, data));
+    // الأقسام التقيلة بتتظبط بعد ما الصفحة تبقى جاهزة، واحدة ورا التانية — عشان الدخول ما يعلّقش
+    const jobs = [
+      ["content", () => initStudentContent(fb, user, data, helpers)],
+      ["exams", () => initStudentExams(fb, user, data, helpers)],
+      ["extras", () => initStudentExtras(fb, user, data, helpers)],
+      ["videos", () => initStudentVideos(fb, user, data, helpers)],
+      ["posts", () => initStudentPosts(fb, user, data, helpers)],
+      ["books", () => initStudentBooks(fb, user, data, helpers)],
+      ["assistant", () => initStudentAssistant(fb, user, data)]
+    ];
+    const idle = window.requestIdleCallback || (fn => setTimeout(fn, 1));
+    let k = 0;
+    const runNext = () => {
+      if (k >= jobs.length) return;
+      const [label, job] = jobs[k++];
+      idle(() => { safe(label, job); setTimeout(runNext, 40); }, { timeout: 1200 });
+    };
+    runNext();
   }
+}
+
+// تعديل بيانات الطالب من لوحته الأساسية
+function bindHomeEdit(fb, user, data) {
+  const form = $("#homeEdit"), btn = $("#homeEditBtn"), note = $("#homeEditNotice");
+  if (!form || !btn) return;
+  const n = $("#hq-name"), p = $("#hq-phone"), q = $("#hq-parent");
+  const fill = () => { if (n) n.value = data.fullName || ""; if (p) p.value = data.studentPhone || ""; if (q) q.value = data.parentPhone || ""; };
+  fill();
+  btn.onclick = () => { form.hidden = !form.hidden; if (!form.hidden) { fill(); notice(note, ""); n && n.focus(); } };
+  const cancel = $("#homeEditCancel");
+  if (cancel) cancel.onclick = () => { form.hidden = true; notice(note, ""); };
+  form.onsubmit = async e => {
+    e.preventDefault(); notice(note, "");
+    const ok = [
+      fieldError(n, n.value.trim().split(/\s+/).filter(Boolean).length >= 3 ? "" : "اكتب الاسم الثلاثي على الأقل."),
+      fieldError(p, phoneOk(p.value) ? "" : "اكتب رقم هاتف مصري صحيحًا."),
+      fieldError(q, phoneOk(q.value) ? "" : "اكتب رقم ولي الأمر صحيحًا.")
+    ];
+    if (ok.includes(false)) return;
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = true;
+    try {
+      const name = n.value.trim();
+      await fb.F.updateDoc(fb.F.doc(fb.db, "users", user.uid), {
+        fullName: name, studentPhone: p.value.replace(/\D/g, ""), parentPhone: q.value.replace(/\D/g, "")
+      });
+      try { await fb.A.updateProfile(user, { displayName: name }); } catch (e2) { /* الاسم في الملف اتحدث */ }
+      data.fullName = name; data.studentPhone = p.value.replace(/\D/g, ""); data.parentPhone = q.value.replace(/\D/g, "");
+      const ht = $("#homeTitle"); if (ht) ht.textContent = "أهلًا " + name.split(" ")[0];
+      const pd = $("#profData");
+      if (pd) { pd.querySelectorAll("dd").forEach((dd, i) => { if (i === 0) dd.textContent = name; if (i === 2) dd.textContent = data.studentPhone; if (i === 3) dd.textContent = data.parentPhone; }); }
+      notice(note, "تم حفظ بياناتك.", "success");
+      form.hidden = true;
+    } catch (err) { notice(note, errMsg(err)); }
+    finally { if (submit) submit.disabled = false; }
+  };
 }
 
 function bindProfile(fb, user, data) {
@@ -512,6 +565,7 @@ async function renderAdminState(fb, user) {
   if (!initedAdmins.has(user.uid)) {
     initedAdmins.add(user.uid);
     safe("content", () => initAdminContent(fb, adm, helpers));
+    safe("books", () => initAdminBooks(fb, adm, helpers));
     safe("videos", () => initAdminVideos(fb, adm, helpers));
     safe("posts", () => initAdminPosts(fb, adm, helpers));
     safe("exams", () => initAdminExams(fb, { exams: hasP("exams"), results: hasP("results") }, helpers));

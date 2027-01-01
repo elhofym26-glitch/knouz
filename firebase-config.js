@@ -19,3 +19,7 @@ export const brand = {
   // بنرات إضافية جاهزة للاستخدام لاحقًا (بنر عمودي للموبايل):
   banners: ["assets/banner-1.jpg", "assets/banner-2.jpg"]
 };
+
+// سيرفر الذكاء الاصطناعي (Cloudflare Worker) — المفتاح بيتخزن هناك مش هنا.
+// بعد ما تنشر السيرفر، حط رابطه هنا (من غير / في الآخر). مثال: "https://knouz-ai.xxx.workers.dev"
+export const ai = { url: "" };
