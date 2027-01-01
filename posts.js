@@ -41,17 +41,27 @@ export function initStudentPosts(fb, user, data, h) {
     return { likes, comments, mine };
   }
 
+  // الطالب يشوف بس المنشور اللي لصفه أو اللي لكل الصفوف — والمنشور القديم اللي مالهوش صف يبقى لكل الصفوف
+  const forMe = p => { const g = p.grade; return !g || g === "all" || g === data.grade; };
+
   async function load(more) {
     if (busy) return;
     busy = true;
     try {
-      let q = F.query(F.collection(db, "posts"), F.orderBy("createdAt", "desc"), F.limit(PAGE));
-      if (more && cursor) q = F.query(F.collection(db, "posts"), F.orderBy("createdAt", "desc"), F.startAfter(cursor), F.limit(PAGE));
-      const snap = await F.getDocs(q);
-      const rows = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
-      if (rows.length < PAGE) done = true;
-      if (rows.length) cursor = snap.docs[snap.docs.length - 1];
-      posts = more ? posts.concat(rows) : rows;
+      let first = !more;
+      // لو الصفحة كلها منشورات لصفوف تانية، بنكمل نجيب اللي بعدها بدل ما القايمة تطلع فاضية
+      for (let pass = 0; pass < 5; pass++) {
+        const q = first || !cursor
+          ? F.query(F.collection(db, "posts"), F.orderBy("createdAt", "desc"), F.limit(PAGE))
+          : F.query(F.collection(db, "posts"), F.orderBy("createdAt", "desc"), F.startAfter(cursor), F.limit(PAGE));
+        const snap = await F.getDocs(q);
+        const rows = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+        if (rows.length < PAGE) done = true;
+        if (rows.length) cursor = snap.docs[snap.docs.length - 1];
+        posts = first ? rows : posts.concat(rows);
+        first = false;
+        if (done || posts.filter(forMe).length >= 4) break;
+      }
       render();
     } catch (e) {
       list.innerHTML = "";
@@ -61,8 +71,9 @@ export function initStudentPosts(fb, user, data, h) {
 
   function render() {
     list.innerHTML = "";
-    if (!posts.length) { list.append(el("p", { className: "empty" }, "لا توجد منشورات حتى الآن.")); return; }
-    posts.forEach(p => list.append(card(p)));
+    const mine = posts.filter(forMe);
+    if (!mine.length) { list.append(el("p", { className: "empty" }, "لا توجد منشورات حتى الآن.")); return; }
+    mine.forEach(p => list.append(card(p)));
     if (!done) {
       const more = el("button", { type: "button", className: "btn ghost" }, "شوف منشورات أقدم");
       more.onclick = () => load(true);
@@ -169,7 +180,7 @@ async function loadComments(p, wrap, user, fb, h, setCmt, name) {
 
 /* ================= المدرس ================= */
 export function initAdminPosts(fb, adm, h) {
-  const { F, db } = fb, { $, notice, errMsg, logActivity, notifyStudents } = h;
+  const { F, db } = fb, { $, notice, errMsg, logActivity, notifyStudents, GRADES } = h;
   const can = p => adm.role === "owner" || !!(adm.perms && adm.perms[p]);
   const allowed = can("notifs") || can("content");
   const panel = $("#postPanel"), noPerm = $("#postNoPerm");
@@ -221,17 +232,20 @@ export function initAdminPosts(fb, adm, h) {
         });
         urls.push(out.secure_url);
       }
+      const grade = ($("#po-grade") && $("#po-grade").value) || "all";
       await F.addDoc(F.collection(db, "posts"), {
         text: text,
         images: urls,
+        grade: grade,
         createdAt: F.serverTimestamp(),
         createdBy: fb.auth.currentUser.uid
       });
       await logActivity(fb, "نشر منشور", text.slice(0, 40) || (urls.length + " صورة"));
       try {
-        await notifyStudents(fb, { title: "منشور جديد", body: text.slice(0, 80) || "صور جديدة على المنصة", target: "all", kind: "post" });
+        await notifyStudents(fb, { title: "منشور جديد", body: text.slice(0, 80) || "صور جديدة على المنصة", target: grade, kind: "post" });
       } catch (e) {}
       form.reset(); files = []; preview.innerHTML = ""; prog.hidden = true; bar.style.width = "0%";
+      if ($("#po-grade")) $("#po-grade").value = "all";
       notice(note, "تم النشر.", "success");
       load();
     } catch (err) {
@@ -310,6 +324,7 @@ export function initAdminPosts(fb, adm, h) {
       el("header", { className: "post-head" },
         el("span", { className: "post-ava" }, "ك"),
         el("div", {}, el("strong", {}, "كنوز اللغة العربية"), el("div", { className: "muted post-time" }, when(p.createdAt)))),
+      el("div", {}, el("span", { className: "badge" }, (!p.grade || p.grade === "all") ? "كل الصفوف" : (GRADES[p.grade] || ""))),
       p.text ? el("p", { className: "post-text" }, p.text) : "",
       imgs.length ? box : "",
       el("div", { className: "row-actions" }, show, del),

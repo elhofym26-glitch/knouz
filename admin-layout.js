@@ -19,7 +19,7 @@ const ALL_TEXT = ["لكل الطلبة", "كل الطلبة", "كل الصفوف
 const BLOCKS = [
   { form: "lecForm", list: "lecAdminList", notice: "lecAdminNotice", cancel: "lcCancel", label: "إضافة محاضرة", grade: true },
   { form: "vdAddCard", list: "vidAdminList", notice: "vidNotice2", label: "إضافة فيديو", grade: true, noEditHook: true, dialog: "vdDialog" },
-  { form: "postForm", list: "poList", notice: "poNotice", label: "إضافة منشور", grade: false },
+  { form: "postForm", list: "poList", notice: "poNotice", label: "إضافة منشور", grade: true },
   { form: "bkForm", list: "bkAdminList", notice: "bkAdminNotice", cancel: "bkCancel", label: "إضافة مذكرة", grade: true },
   { form: "hwAdminForm", list: "hwAdminList", notice: "hwAdminNotice", cancel: "hwCancel", label: "إضافة واجب", grade: true },
   { form: "exForm", list: "exAdminList", notice: "exAdminNotice", cancel: "exCancel", label: "إضافة امتحان", grade: true },

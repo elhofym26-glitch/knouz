@@ -153,6 +153,7 @@
         <form id="postForm" class="card" novalidate>
           <h2>منشور جديد</h2>
           <div class="field"><label for="po-text">اكتب حاجة لطلابك</label><textarea id="po-text" rows="3" maxlength="2000" placeholder="مثال: مراجعة ليلة الامتحان بكرة الساعة 8، واللي عنده سؤال يكتبه في التعليقات."></textarea></div>
+          <div class="field"><label for="po-grade">الصف المستهدف (مين يشوفه)</label><select id="po-grade"><option value="all">كل الصفوف</option><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
           <div class="field"><label for="po-files">صور من موبايلك (حتى 5 صور)</label><input id="po-files" type="file" accept="image/*" multiple class="file-input"></div>
           <div id="po-preview" class="po-preview"></div>
           <div id="po-progress" class="up-progress" hidden><span id="po-bar"></span></div>
