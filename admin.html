@@ -102,26 +102,6 @@
         <div id="lecAdminList" class="grid"></div>
       </div>
     </section>
-    <section class="sect" id="a-notes" data-title="المذكرات" hidden aria-labelledby="ntAH">
-      <h1 id="ntAH">المذكرات</h1>
-      <p class="muted">اختار الملف من جهازك (PDF أو صورة أو أي ملف)، اكتب عنوانه، اختار الصف — واضغط «انشر المذكرة». من غير لينكات ولا خطوات زيادة.</p>
-      <p id="ntNoPerm" class="empty" hidden>ليس لديك صلاحية المذكرات.</p>
-      <div id="ntPanel" hidden>
-        <form id="ntForm" class="card" novalidate>
-          <h2>مذكرة جديدة</h2>
-          <div class="field"><label for="nt-file">الملف من جهازك (PDF أو صورة أو ملف)</label><input id="nt-file" type="file" accept=".pdf,application/pdf,image/*,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.txt" class="file-input"><p class="muted" id="nt-file-state"></p></div>
-          <div class="field"><label for="nt-title">العنوان</label><input id="nt-title" maxlength="120" required><div class="err" id="nt-title-err"></div></div>
-          <div class="field"><label for="nt-subject">المادة أو الموضوع (اختياري)</label><input id="nt-subject" maxlength="60" placeholder="مثال: نحو، أدب، قراءة، مراجعة"></div>
-          <div class="field"><label for="nt-grade">مين يشوفها؟</label><select id="nt-grade"><option value="all">كل الطلبة</option><option value="prep1">الأول الإعدادي</option><option value="prep2">الثاني الإعدادي</option><option value="prep3">الثالث الإعدادي</option><option value="sec1">الأول الثانوي</option><option value="sec2">الثاني الثانوي</option><option value="sec3">الثالث الثانوي</option><option value="bac2">الثاني بكالوريا</option></select></div>
-          <div class="field"><label for="nt-desc">وصف قصير (اختياري)</label><textarea id="nt-desc" rows="2" maxlength="300"></textarea></div>
-          <div id="nt-progress" class="up-progress" hidden><span id="nt-bar"></span></div>
-          <div id="ntNotice" class="notice" role="status"></div>
-          <div class="row-actions"><button class="btn" type="submit" id="ntGo">انشر المذكرة</button><button class="btn ghost" type="button" id="ntCancel" hidden>إلغاء التعديل</button></div>
-        </form>
-        <h2>المذكرات</h2>
-        <div id="ntAdminList" class="grid"></div>
-      </div>
-    </section>
     <section class="sect" id="a-videos" data-title="الفيديوهات" hidden aria-labelledby="vidAH">
       <h1 id="vidAH">الفيديوهات</h1>
       <p id="vidNoPerm" class="empty" hidden>ليس لديك صلاحية الفيديوهات.</p>
@@ -290,13 +270,13 @@
         </details>
       </div>
     </section>
-    <section class="sect" id="a-books" data-title="كتب ومراجع" hidden aria-labelledby="bkAH">
-      <h1 id="bkAH">كتب ومراجع</h1>
-      <p class="muted">مذكرات ومراجع PDF تظهر للطلبة في قسم «كتب ومراجع» جوه المنصة.</p>
+    <section class="sect" id="a-books" data-title="مذكرات" hidden aria-labelledby="bkAH">
+      <h1 id="bkAH">مذكرات</h1>
+      <p class="muted">مذكرات PDF تظهر للطلبة في قسم «مذكرات» جوه المنصة — تختار الملف من جهازك وتكتب العنوان والصف.</p>
       <p id="bkNoPerm" class="empty" hidden>ليس لديك صلاحية هذا القسم.</p>
       <div id="bkPanel" hidden>
         <form id="bkForm" class="card" novalidate>
-          <h2 id="bkFormTitle">إضافة كتاب أو مذكرة</h2>
+          <h2 id="bkFormTitle">إضافة مذكرة</h2>
           <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
             <div class="field"><label for="bk-title">العنوان</label><input id="bk-title" required><div class="err" id="bk-title-err"></div></div>
             <div class="field"><label for="bk-author">المؤلف أو المصدر (اختياري)</label><input id="bk-author"></div>
